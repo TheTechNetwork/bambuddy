@@ -1,6 +1,6 @@
 # Test image for running backend and frontend tests
 # syntax=docker/dockerfile:1.7
-FROM python:3.13-slim AS backend-test
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS backend-test
 
 WORKDIR /app
 
@@ -59,7 +59,7 @@ CMD ["pytest", "backend/tests/", "--tb=short", "-p", "no:cacheprovider", "-n", "
 
 # -------------------------------------------
 # Frontend test stage
-FROM node:22-bookworm-slim AS frontend-test
+FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS frontend-test
 
 WORKDIR /app/frontend
 
