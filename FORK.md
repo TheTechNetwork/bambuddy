@@ -8,6 +8,7 @@ Keep the patch small so upstream releases can be merged with few conflicts.
 | What | Upstream default | Fork default | Where |
 |---|---|---|---|
 | Announcements feed (raw.githubusercontent.com) | on | **off** (Settings → turn on) | `backend/app/services/announcements.py`, `backend/app/schemas/settings.py` |
+| Native installer / updater source | maziggy/bambuddy | **TheTechNetwork/bambuddy** (override with `BAMBUDDY_REPO`) | `install/install.sh`, `install/update.sh` |
 | Bug-report relay (bambuddy.cool) | set | **unset**; the button returns "not configured" unless `BUG_REPORT_RELAY_URL` is set | `backend/app/core/config.py` |
 
 Tests updated to match: `backend/tests/unit/test_announcements_service.py`, `backend/tests/integration/test_announcements_api.py`.
