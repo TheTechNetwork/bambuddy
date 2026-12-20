@@ -1,27 +1,45 @@
-# Fork: build and publish ghcr.io/thetechnetwork/bambuddy from this repo.
+# Fork: build ghcr.io/thetechnetwork/bambuddy from Dockerfile.fork, following
+# home-operations/containers: semver tags from APP_VERSION plus `rolling`
+# (consumers pin the digest), amd64 and arm64, rootless as nobody, build
+# provenance and an SBOM attested, a grype scan, and a smoke test on a
+# read-only root.
 name: Fork image
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: fork-image-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  IMAGE: ghcr.io/thetechnetwork/bambuddy
+
 jobs:
   build:
     if: github.repository_owner == 'TheTechNetwork'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
 
+      - id: version
+        name: Read APP_VERSION
+        run: |
+          v=$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' backend/app/core/config.py)
+          test -n "$v"
+          echo "raw=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3
@@ -33,18 +51,73 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/thetechnetwork/bambuddy
+          images: ${{ env.IMAGE }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=short
-            type=ref,event=tag
+            type=semver,pattern={{version}},value=${{ steps.version.outputs.raw }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.raw }}
+            type=semver,pattern={{major}},value=${{ steps.version.outputs.raw }}
+            type=raw,value=rolling
 
-      - uses: docker/build-push-action@v6
+      - name: Build amd64 for the smoke test
+        uses: docker/build-push-action@v6
         with:
           context: .
+          file: Dockerfile.fork
           platforms: linux/amd64
+          load: true
+          tags: bambuddy:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test (read-only root, rootless)
+        run: |
+          docker run -d --name bambuddy --read-only --tmpfs /tmp:rw \
+            --tmpfs /config:rw,uid=65534,gid=65534 -p 8000:8000 bambuddy:test
+          test "$(docker exec bambuddy id -u)" = 65534
+          for i in $(seq 1 60); do curl -fsS localhost:8000/health && exit 0; sleep 2; done
+          echo "--- container logs"; docker logs bambuddy 2>&1 | tail -80
+          exit 1
+
+      - id: build
+        name: Build and push amd64 + arm64
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.fork
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+
+      - name: Attest SBOM
+        uses: actions/attest-sbom@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: sbom.spdx.json
+          push-to-registry: true
+
+      - name: Scan for vulnerabilities
+        uses: anchore/scan-action@v6
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          fail-build: true
+          severity-cutoff: critical
+          only-fixed: true

@@ -19,7 +19,11 @@ Tests updated to match: `backend/tests/unit/test_announcements_service.py`, `bac
 
 ## Images
 
-`.github/workflows/fork-image.yml` builds `ghcr.io/thetechnetwork/bambuddy` (linux/amd64) on every push to main: tags `latest`, `sha-<short>` and release tags. The upstream `cleanup-ghcr.yml` is limited to maziggy/bambuddy so it never prunes the fork's images.
+`Dockerfile.fork` builds `ghcr.io/thetechnetwork/bambuddy`, following home-operations/containers: rootless as `nobody:nogroup` (65534), one config volume at `/config` (database, archives, logs), `catatonit` as init, one process, runs with a read-only root filesystem given a writable `/tmp`. No gosu/PUID entrypoint and no Tailscale CLI. Upstream's `Dockerfile` is untouched so syncs stay simple.
+
+`.github/workflows/fork-image.yml` builds it for amd64 and arm64 on every push to main, smoke-tests it read-only and rootless, then publishes tags from `APP_VERSION` (`1.4.0`, `1.4`, `1`) plus `rolling`; pin the digest. Each image carries build provenance and an SBOM attestation (`gh attestation verify --repo TheTechNetwork/bambuddy oci://ghcr.io/thetechnetwork/bambuddy:rolling`) and is scanned with grype. The upstream `cleanup-ghcr.yml` is limited to maziggy/bambuddy so it never prunes the fork's images.
+
+The virtual printer binds 990 through a file capability on python3; under no-new-privileges or with every capability dropped it needs a port above 1024.
 
 ## Outbound call review (upstream v1.4.0, Dec 2026)
 
