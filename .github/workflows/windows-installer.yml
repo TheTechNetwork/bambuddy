@@ -113,7 +113,7 @@ jobs:
       # signed one when downloading from the run page.
       - name: Upload unsigned installer
         id: upload_unsigned
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bambuddy-windows-installer-unsigned
           path: installers/windows/build/output/*.exe
@@ -231,7 +231,7 @@ jobs:
           Write-Host "alias: bambuddy-windows-x64-setup.exe -> $($versioned.Name)"
 
       - name: Upload installer artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bambuddy-windows-installer
           path: installers/windows/build/output/*.exe
