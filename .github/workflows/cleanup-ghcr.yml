@@ -27,6 +27,8 @@ permissions: {}
 
 jobs:
   cleanup:
+    # fork: never prune the fork's own images
+    if: github.repository == 'maziggy/bambuddy'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

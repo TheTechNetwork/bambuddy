@@ -13,6 +13,10 @@ Keep the patch small so upstream releases can be merged with few conflicts.
 
 Tests updated to match: `backend/tests/unit/test_announcements_service.py`, `backend/tests/integration/test_announcements_api.py`.
 
+## Images
+
+`.github/workflows/fork-image.yml` builds `ghcr.io/thetechnetwork/bambuddy` (linux/amd64) on every push to main: tags `latest`, `sha-<short>` and release tags. The upstream `cleanup-ghcr.yml` is limited to maziggy/bambuddy so it never prunes the fork's images.
+
 ## Outbound call review (upstream v1.4.0, Dec 2026)
 
 **No telemetry.** The old `telemetry.py` service (installation ID + version + printer model counts to telemetry.bambuddy.cool, on by default in v0.1.x) is gone upstream. Nothing in the backend reports usage, and the web UI loads no third-party scripts, fonts or analytics.
