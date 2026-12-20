@@ -112,6 +112,7 @@ async function postJob(source: PrintSource, body: PrintBody, t: TFunction) {
           'inventory.labels.direct.gatewayTimeout',
           'The request timed out on the way to Bambuddy; check whether the label printed before trying again.',
         ),
+        { cause: err },
       );
     }
     throw err;

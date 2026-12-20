@@ -2045,7 +2045,7 @@ export function FileManagerPage() {
     if (!folders) return folders;
     const sortLevel = (items: LibraryFolderTree[]): LibraryFolderTree[] => {
       const sorted = [...items].sort((a, b) => {
-        let comparison = 0;
+        let comparison: number;
         if (folderSortField === 'name') {
           comparison = a.name.localeCompare(b.name);
         } else {

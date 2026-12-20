@@ -183,7 +183,7 @@ export function listenForCameraPopIn(
       const offer = offers.get(msg.requestId);
       offers.delete(msg.requestId);
       if (!offer) return;
-      let allowed = false;
+      let allowed: boolean;
       try {
         allowed = await canShow(offer.printerId);
       } catch {

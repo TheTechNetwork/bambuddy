@@ -52,6 +52,7 @@ export default defineConfig([
       '**/components/IconPicker.tsx',
       '**/components/Layout.tsx',
       '**/components/HMSErrorModal.tsx',
+      '**/components/EditArchiveModal.tsx',
     ],
     rules: {
       'react-refresh/only-export-components': 'off',

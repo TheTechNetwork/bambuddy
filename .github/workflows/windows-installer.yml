@@ -60,7 +60,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Sign real release tags but not `-daily.` prereleases, and let a manual
       # run opt in. GitHub's `||` returns the *last* operand when everything is
@@ -82,12 +82,12 @@ jobs:
           fi
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -113,7 +113,7 @@ jobs:
       # signed one when downloading from the run page.
       - name: Upload unsigned installer
         id: upload_unsigned
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bambuddy-windows-installer-unsigned
           path: installers/windows/build/output/*.exe
@@ -138,7 +138,7 @@ jobs:
       # so every step below is identical whether or not signing ran. No checkout
       # is needed here -- nothing in this job reads the repository.
       - name: Download unsigned installer
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bambuddy-windows-installer-unsigned
           path: installers/windows/build/output
@@ -154,7 +154,7 @@ jobs:
       # has to approve each production request by hand.
       - name: Sign installer (SignPath)
         if: env.SIGN == 'true'
-        uses: signpath/github-action-submit-signing-request@v2
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           # Not a credential -- the organization ID appears in ordinary SignPath
@@ -231,7 +231,7 @@ jobs:
           Write-Host "alias: bambuddy-windows-x64-setup.exe -> $($versioned.Name)"
 
       - name: Upload installer artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bambuddy-windows-installer
           path: installers/windows/build/output/*.exe
@@ -242,7 +242,7 @@ jobs:
 
       - name: Attach installer to release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           files: installers/windows/build/output/*.exe
           fail_on_unmatched_files: true

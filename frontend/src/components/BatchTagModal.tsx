@@ -59,6 +59,7 @@ export function BatchTagModal({ selectedIds, existingTags, onClose }: BatchTagMo
               id,
               error: err instanceof Error ? err.message : t('common.unknownError'),
             }),
+            { cause: err },
           );
         }
       }

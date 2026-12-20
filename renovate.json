@@ -1,5 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>unabandoned/renovate-config"],
-  "forkProcessing": "enabled"
+  "extends": [
+    "github>unabandoned/renovate-config"
+  ],
+  "forkProcessing": "enabled",
+  "pip-compile": {
+    "managerFilePatterns": [
+      "/(^|/)requirements(-dev|-typecheck)?\\.lock$/"
+    ]
+  }
 }

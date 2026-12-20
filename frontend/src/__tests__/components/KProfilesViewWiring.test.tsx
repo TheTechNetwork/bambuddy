@@ -26,7 +26,7 @@ let nozzleCount = 1;
 let detailFetched: string[];
 
 async function record(request: Request) {
-  let body: unknown = null;
+  let body: unknown;
   try {
     body = await request.json();
   } catch {

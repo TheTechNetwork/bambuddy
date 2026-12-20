@@ -391,7 +391,7 @@ function colorSortKey(rgba: string | null | undefined): [number, number] {
   const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
   if (s < 0.1) return [1, l]; // neutrals: ordered black → white
 
-  let h = 0;
+  let h: number;
   if (max === rn) h = ((gn - bn) / delta) % 6;
   else if (max === gn) h = (bn - rn) / delta + 2;
   else h = (rn - gn) / delta + 4;
