@@ -63,7 +63,8 @@ def _reconnect(client: mqtt.Client) -> list[str]:
         patch.object(client, "_send_publish", side_effect=send_publish),
     ):
         assert client.reconnect() == mqtt.MQTTErrorCode.MQTT_ERR_SUCCESS
-        client._in_packet = {"remaining_length": 2, "packet": struct.pack("!BB", 0, 0)}
+        # paho 2.2 reads the fixed-header command too; 0x20 is CONNACK.
+        client._in_packet = {"command": 0x20, "remaining_length": 2, "packet": struct.pack("!BB", 0, 0)}
         client._handle_connack()
     return sent
 

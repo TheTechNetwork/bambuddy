@@ -34,6 +34,7 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Requ
 from fastapi.responses import RedirectResponse
 from jwt import PyJWKClient
 from passlib.context import CryptContext
+from pyotp.totp import TOTP  # pyotp 2.12 no longer re-exports it for type checkers
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, undefer
@@ -421,7 +422,7 @@ async def record_email_otp_send(db: AsyncSession, username: str) -> None:
 # ---------------------------------------------------------------------------
 # TOTP replay-protection helper
 # ---------------------------------------------------------------------------
-def _matched_totp_counter(totp_obj: pyotp.TOTP, code: str) -> int | None:
+def _matched_totp_counter(totp_obj: TOTP, code: str) -> int | None:
     """The time step whose code matches, one step either side of now, or None.
 
     The caller records the returned step with ``accept_counter``. Matching and
@@ -679,7 +680,7 @@ async def setup_totp(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="TOTP secret unavailable",
             )
-        counter = _matched_totp_counter(pyotp.TOTP(secret_plain), supplied_code)
+        counter = _matched_totp_counter(TOTP(secret_plain), supplied_code)
         if counter is None:
             await record_failed_attempt(db, current_user.username, event_type=EventType.TWO_FA_ATTEMPT)
             raise HTTPException(
@@ -691,7 +692,7 @@ async def setup_totp(
         await db.flush()  # L-3: persist last_totp_counter immediately to block replay
 
     secret = pyotp.random_base32()
-    totp = pyotp.TOTP(secret)
+    totp = TOTP(secret)
     provisioning_uri = totp.provisioning_uri(name=current_user.username, issuer_name="Bambuddy")
     qr_b64 = _generate_totp_qr_b64(provisioning_uri)
 
@@ -730,7 +731,7 @@ async def enable_totp(
         )
 
     try:
-        totp_verify = pyotp.TOTP(totp_record.secret).verify(body.code, valid_window=1)
+        totp_verify = TOTP(totp_record.secret).verify(body.code, valid_window=1)
     except RuntimeError:
         logger.exception("TOTP decryption failed for user_id=%s", totp_record.user_id)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="TOTP secret unavailable")
@@ -771,12 +772,12 @@ async def disable_totp(
     # Accept either a valid TOTP code or a valid backup code. When the secret
     # cannot be decrypted (encryption key lost), fall through to the backup-
     # code path so the user can still disable 2FA with their printed codes.
-    totp_obj: pyotp.TOTP | None = None
+    totp_obj: TOTP | None = None
     code_valid = False
     counter: int | None = None
     decryption_failed = False
     try:
-        totp_obj = pyotp.TOTP(totp_record.secret)
+        totp_obj = TOTP(totp_record.secret)
         counter = _matched_totp_counter(totp_obj, body.code)
         code_valid = counter is not None
     except RuntimeError:
@@ -835,12 +836,12 @@ async def regenerate_backup_codes(
     # Same recovery contract as disable_totp: when the TOTP secret cannot be
     # decrypted, fall through to the backup-code branch so the user can
     # rotate their codes with a printed backup code.
-    totp_obj: pyotp.TOTP | None = None
+    totp_obj: TOTP | None = None
     code_valid = False
     counter: int | None = None
     decryption_failed = False
     try:
-        totp_obj = pyotp.TOTP(totp_record.secret)
+        totp_obj = TOTP(totp_record.secret)
         counter = _matched_totp_counter(totp_obj, body.code)
         code_valid = counter is not None
     except RuntimeError:
@@ -1162,7 +1163,7 @@ async def verify_2fa(
             await record_failed_attempt(db, username)
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="TOTP is not enabled for this user")
         try:
-            totp_obj = pyotp.TOTP(totp_record.secret)
+            totp_obj = TOTP(totp_record.secret)
         except RuntimeError:
             logger.exception("TOTP decryption failed for user_id=%s", totp_record.user_id)
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="TOTP secret unavailable")

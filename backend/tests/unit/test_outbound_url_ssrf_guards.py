@@ -597,14 +597,14 @@ async def test_obico_test_connection_refuses_metadata_without_a_request(target: 
 
 def _request_body_url_fields() -> set[tuple[str, str]]:
     """Every (model, field) pair on a mutating route whose body carries a URL."""
-    from fastapi.routing import APIRoute
+    from fastapi.routing import APIRoute, iter_route_contexts
     from pydantic import BaseModel
 
     from backend.app.main import app
 
     found: set[tuple[str, str]] = set()
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or not ({"POST", "PUT", "PATCH"} & set(route.methods or ())):
+    for route in iter_route_contexts(app.routes):
+        if not isinstance(route.original_route, APIRoute) or not ({"POST", "PUT", "PATCH"} & set(route.methods or ())):
             continue
         for param in route.dependant.body_params:
             # FastAPI moved the resolved annotation from `type_` onto

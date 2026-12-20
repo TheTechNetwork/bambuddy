@@ -7,7 +7,7 @@ request-scoped yield dependency cannot use a function-scoped one at all. So it
 is all of them or none.
 """
 
-from fastapi.routing import APIRoute, APIWebSocketRoute
+from fastapi.routing import APIRoute, APIWebSocketRoute, iter_route_contexts
 
 from backend.app.core.database import get_db
 from backend.app.main import app
@@ -16,14 +16,14 @@ from backend.app.main import app
 def _get_db_uses(dependant, path: str, found: list):
     for dep in dependant.dependencies:
         if dep.call is get_db:
-            found.append((path, dep.computed_scope))
+            found.append((path, dep.scope))  # FastAPI 0.16x: computed_scope is gone
         _get_db_uses(dep, path, found)
 
 
 def test_every_get_db_dependency_is_function_scoped():
     found: list[tuple[str, str | None]] = []
-    for route in app.routes:
-        if isinstance(route, (APIRoute, APIWebSocketRoute)):
+    for route in iter_route_contexts(app.routes):
+        if isinstance(route.original_route, (APIRoute, APIWebSocketRoute)):
             _get_db_uses(route.dependant, route.path, found)
 
     assert len(found) > 100  # the walk reaches the routes at all
