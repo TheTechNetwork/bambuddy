@@ -9,7 +9,8 @@ from pydantic_settings import BaseSettings
 # Application version - single source of truth
 APP_VERSION = "1.4.0"
 GITHUB_REPO = "maziggy/bambuddy"
-BUG_REPORT_RELAY_URL = os.environ.get("BUG_REPORT_RELAY_URL", "")  # fork: off unless set (upstream: https://bambuddy.cool/api/bug-report)
+# fork: off unless set (upstream default: https://bambuddy.cool/api/bug-report)
+BUG_REPORT_RELAY_URL = os.environ.get("BUG_REPORT_RELAY_URL", "")
 
 # App directory - where the application is installed (for static files)
 _app_dir = Path(__file__).resolve().parent.parent.parent.parent
