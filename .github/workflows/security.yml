@@ -10,6 +10,7 @@ on:
       - 'frontend/**'
       - 'spoolbuddy/**'
       - 'Dockerfile'
+      - 'Dockerfile.fork'
       - 'docker-compose*.yml'
       - 'requirements.txt'
       - 'requirements.lock'
@@ -76,7 +77,8 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Build Docker image
-        run: docker build -t bambuddy:security-scan .
+        # fork: scan the image we ship (Dockerfile.fork), not upstream's
+        run: docker build -f Dockerfile.fork -t bambuddy:security-scan .
 
       # Bump `version` when it ages rather than leaving it. Old Trivy releases
       # are deleted upstream — only the last handful of minors are kept — so a
@@ -96,6 +98,8 @@ jobs:
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH,MEDIUM'
+          # fork: report what a patch exists for, as the image's grype gate does
+          ignore-unfixed: true
           version: 'v0.76.2'
 
       - name: Upload Trivy results to GitHub Security
