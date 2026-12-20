@@ -13,6 +13,10 @@ Keep the patch small so upstream releases can be merged with few conflicts.
 
 Tests updated to match: `backend/tests/unit/test_announcements_service.py`, `backend/tests/integration/test_announcements_api.py`.
 
+## Dependencies
+
+`renovate.json` extends the shared `github>unabandoned/renovate-config` preset: dependencies stay current, security fixes merge right away, GitHub Actions are pinned to digests. Audit on 2026-12-20: `npm audit` (frontend) and `pip-audit` (requirements.txt) report no known vulnerabilities.
+
 ## Images
 
 `.github/workflows/fork-image.yml` builds `ghcr.io/thetechnetwork/bambuddy` (linux/amd64) on every push to main: tags `latest`, `sha-<short>` and release tags. The upstream `cleanup-ghcr.yml` is limited to maziggy/bambuddy so it never prunes the fork's images.
