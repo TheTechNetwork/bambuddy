@@ -159,7 +159,7 @@ class AppSettings(BaseModel):
     check_printer_firmware: bool = Field(default=True, description="Check for printer firmware updates from Bambu Lab")
     include_beta_updates: bool = Field(default=False, description="Include beta/prerelease versions in update checks")
     announcements_enabled: bool = Field(
-        default=True, description="Fetch announcements from the Bambuddy maintainers (a signed file on GitHub)"
+        default=False, description="Fetch announcements from the Bambuddy maintainers (a signed file on GitHub)"
     )
     announcements_all_users: bool = Field(
         default=False, description="Show announcements to every signed-in user, not only administrators"

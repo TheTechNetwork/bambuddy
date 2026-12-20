@@ -284,10 +284,26 @@ class TestReadState:
         assert not await svc.mark_read(db_session, "nope", None)
 
 
+class TestRefreshDefault:
+    @pytest.mark.asyncio
+    async def test_off_by_default_fetches_nothing(self, db_session):
+        # fork: announcements are opt-in, so a fresh install contacts nothing
+        with patch.object(svc, "_download", AsyncMock()) as download:
+            assert await svc.refresh(db_session) is None
+        download.assert_not_called()
+
+
 class TestRefresh:
+    @pytest.fixture(autouse=True)
+    async def _switched_on(self, db_session):
+        # fork: announcements are off by default; these tests cover the switched-on path
+        db_session.add(Settings(key=svc.ENABLED_KEY, value="true"))
+        await db_session.commit()
+
     @pytest.mark.asyncio
     async def test_switched_off_fetches_nothing(self, db_session):
-        db_session.add(Settings(key=svc.ENABLED_KEY, value="false"))
+        setting = (await db_session.execute(select(Settings).where(Settings.key == svc.ENABLED_KEY))).scalar_one()
+        setting.value = "false"
         await db_session.commit()
         with patch.object(svc, "_download", AsyncMock()) as download:
             assert await svc.refresh(db_session) is None

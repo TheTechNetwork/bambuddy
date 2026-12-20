@@ -283,7 +283,7 @@ async def _set(db: AsyncSession, key: str, value: str) -> None:
 
 
 async def is_enabled(db: AsyncSession) -> bool:
-    return (await _get(db, ENABLED_KEY) or "true").lower() != "false"
+    return (await _get(db, ENABLED_KEY) or "false").lower() == "true"  # fork: off unless enabled
 
 
 async def apply_payload(db: AsyncSession, payload: dict, facts: InstallFacts) -> int:

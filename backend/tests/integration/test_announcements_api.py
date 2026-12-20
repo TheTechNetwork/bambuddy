@@ -12,6 +12,7 @@ import secrets
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import delete
 
 from backend.app.models.announcement import Announcement
 from backend.app.models.settings import Settings
@@ -29,10 +30,12 @@ async def _seed(db, *public_ids: str, level: str = "important") -> None:
                 texts=json.dumps({"en": {"title": f"T {pid}", "body": "B"}, "de": {"title": "D", "body": "B"}}),
             )
         )
-    await db.commit()
+    # fork: announcements are off by default, so seeded ones need the switch on
+    await _setting(db, "announcements_enabled", "true")
 
 
 async def _setting(db, key: str, value: str) -> None:
+    await db.execute(delete(Settings).where(Settings.key == key))
     db.add(Settings(key=key, value=value))
     await db.commit()
 
@@ -90,7 +93,8 @@ class TestAuthOff:
         assert (await _items(async_client))[0]["read"] is True
 
     @pytest.mark.asyncio
-    async def test_visible_with_nothing_published(self, async_client: AsyncClient):
+    async def test_visible_with_nothing_published(self, async_client: AsyncClient, db_session):
+        await _setting(db_session, "announcements_enabled", "true")  # fork: off by default
         # The sidebar entry stays for whoever may see announcements, so an empty
         # inbox has to say "visible", not look like "not for you".
         assert await _get(async_client) == {"visible": True, "announcements": []}
@@ -139,7 +143,8 @@ class TestAuthOn:
         assert (await _items(async_client, admin))[0]["read"] is False
 
     @pytest.mark.asyncio
-    async def test_admin_entry_visible_with_nothing_published(self, async_client: AsyncClient):
+    async def test_admin_entry_visible_with_nothing_published(self, async_client: AsyncClient, db_session):
+        await _setting(db_session, "announcements_enabled", "true")  # fork: off by default
         admin = await _admin(async_client, "annadmin3")
         user = await _user(async_client, admin, "annuser3")
         assert await _get(async_client, admin) == {"visible": True, "announcements": []}
@@ -151,12 +156,12 @@ class TestSettings:
     @pytest.mark.asyncio
     async def test_both_switches_round_trip(self, async_client: AsyncClient):
         defaults = (await async_client.get("/api/v1/settings/")).json()
-        assert defaults["announcements_enabled"] is True
+        assert defaults["announcements_enabled"] is False  # fork: announcements off by default
         assert defaults["announcements_all_users"] is False
         r = await async_client.put(
-            "/api/v1/settings/", json={"announcements_enabled": False, "announcements_all_users": True}
+            "/api/v1/settings/", json={"announcements_enabled": True, "announcements_all_users": True}
         )
         assert r.status_code == 200, r.text
         after = (await async_client.get("/api/v1/settings/")).json()
-        assert after["announcements_enabled"] is False
+        assert after["announcements_enabled"] is True
         assert after["announcements_all_users"] is True
