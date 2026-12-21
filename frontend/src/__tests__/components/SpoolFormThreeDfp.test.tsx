@@ -7,7 +7,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
-import { render } from '../utils';
+import { render, waitForAuth } from '../utils';
 import { SpoolFormModal } from '../../components/SpoolFormModal';
 import type { InventorySpool, ThreeDfpFilament } from '../../api/client';
 
@@ -172,12 +172,13 @@ describe('SpoolFormModal + 3D Filament Profiles', () => {
 
   it('fills the form from a lookup and links the new spool', async () => {
     render(<SpoolFormModal isOpen={true} onClose={vi.fn()} currencySymbol="$" />);
+    await waitForAuth();
     await lookUp('4019238055001');
 
     await waitFor(() => expect(screen.getByText('Bambu Lab PLA Matte Jade White')).toBeInTheDocument());
     expect(api.threedfpLookup).toHaveBeenCalledWith('4019238055001');
     // The linked filament's store, with a Reorder link used as 3DFP gave it.
-    expect(screen.getByRole('link', { name: /reorder/i })).toHaveAttribute('href', 'https://3dfp.to/p/35');
+    expect(await screen.findByRole('link', { name: /reorder/i })).toHaveAttribute('href', 'https://3dfp.to/p/35');
 
     clickAdd();
     await waitFor(() => expect(api.createSpool).toHaveBeenCalledTimes(1));
@@ -197,6 +198,7 @@ describe('SpoolFormModal + 3D Filament Profiles', () => {
 
   it('keeps a preset the spool already has', async () => {
     render(<SpoolFormModal isOpen={true} onClose={vi.fn()} spool={existingSpool} mode="edit" currencySymbol="$" />);
+    await waitForAuth();
     await lookUp('101');
     await waitFor(() => expect(screen.getByText('Bambu Lab PLA Matte Jade White')).toBeInTheDocument());
 
@@ -213,6 +215,7 @@ describe('SpoolFormModal + 3D Filament Profiles', () => {
     vi.mocked(api.threedfpLookup).mockResolvedValue({ results: [{ ...JADE, stores: [], nominal_weight: null }, black] });
     vi.mocked(api.threedfpGetFilament).mockResolvedValue({ ...JADE, id: 102, color: 'Black' });
     render(<SpoolFormModal isOpen={true} onClose={vi.fn()} currencySymbol="$" />);
+    await waitForAuth();
     await lookUp('4019238055001');
 
     fireEvent.click(await screen.findByRole('button', { name: /Black/ }));
@@ -228,6 +231,7 @@ describe('SpoolFormModal + 3D Filament Profiles', () => {
     vi.mocked(api.getThreedfpSpoolLink).mockResolvedValue({ filament_id: 101 });
     vi.mocked(api.threedfpGetFilament).mockResolvedValue(JADE);
     render(<SpoolFormModal isOpen={true} onClose={vi.fn()} spool={existingSpool} mode="edit" currencySymbol="$" />);
+    await waitForAuth();
     await waitFor(() => expect(screen.getByText('Bambu Lab PLA Matte Jade White')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
@@ -239,6 +243,7 @@ describe('SpoolFormModal + 3D Filament Profiles', () => {
     vi.mocked(api.getThreedfpSpoolLink).mockResolvedValue({ filament_id: 101 });
     vi.mocked(api.threedfpGetFilament).mockResolvedValue(JADE);
     render(<SpoolFormModal isOpen={true} onClose={vi.fn()} spool={existingSpool} mode="edit" currencySymbol="$" />);
+    await waitForAuth();
 
     fireEvent.click(await screen.findByRole('button', { name: /unlink/i }));
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
@@ -249,6 +254,7 @@ describe('SpoolFormModal + 3D Filament Profiles', () => {
   it('gives a copy the link of the spool it copies', async () => {
     vi.mocked(api.getThreedfpSpoolLink).mockResolvedValue({ filament_id: 101 });
     render(<SpoolFormModal isOpen={true} onClose={vi.fn()} spool={existingSpool} mode="copy" currencySymbol="$" />);
+    await waitForAuth();
     await waitFor(() => expect(api.getThreedfpSpoolLink).toHaveBeenCalledWith('inventory', 1));
     await screen.findByRole('button', { name: /unlink/i });
 
@@ -262,6 +268,7 @@ describe('SpoolFormModal + 3D Filament Profiles', () => {
 
   it('links a Spoolman spool through the Spoolman inventory', async () => {
     render(<SpoolFormModal isOpen={true} onClose={vi.fn()} currencySymbol="$" spoolmanMode={true} />);
+    await waitForAuth();
     await lookUp('101');
     await waitFor(() => expect(screen.getByText('Bambu Lab PLA Matte Jade White')).toBeInTheDocument());
 
@@ -274,6 +281,7 @@ describe('SpoolFormModal + 3D Filament Profiles', () => {
     vi.mocked(api.threedfpStatus).mockResolvedValue({ connected: false, email: null });
     vi.mocked(api.getThreedfpSpoolLink).mockResolvedValue({ filament_id: 101 });
     render(<SpoolFormModal isOpen={true} onClose={vi.fn()} spool={existingSpool} mode="edit" currencySymbol="$" />);
+    await waitForAuth();
 
     expect(await screen.findByText('Linked to 3D Filament Profiles filament #101')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /view on 3d filament profiles/i })).toHaveAttribute(

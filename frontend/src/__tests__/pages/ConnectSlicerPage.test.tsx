@@ -6,7 +6,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { render } from '../utils';
+import { render, waitForAuth } from '../utils';
 import { server } from '../mocks/server';
 import { ConnectSlicerPage } from '../../pages/ConnectSlicerPage';
 import { AccountMenu } from '../../components/AccountMenu';
@@ -64,6 +64,7 @@ describe('ConnectSlicerPage', () => {
       ],
     });
     render(<ConnectSlicerPage />);
+    await waitForAuth();
 
     expect(await screen.findByText('Files')).toBeInTheDocument();
     expect(screen.getByText('10.0.0.5')).toBeInTheDocument();
@@ -81,6 +82,7 @@ describe('ConnectSlicerPage', () => {
     signIn();
     connectInfo({ printers: [] });
     render(<ConnectSlicerPage />);
+    await waitForAuth();
 
     expect(await screen.findByText('There is no virtual printer you can send to. Ask your administrator.')).toBeInTheDocument();
   });
@@ -89,6 +91,7 @@ describe('ConnectSlicerPage', () => {
     signIn();
     connectInfo({ instructions: '**Connect to the VPN** first <img src="x" alt="injected">' });
     render(<ConnectSlicerPage />);
+    await waitForAuth();
 
     const instructions = await screen.findByTestId('connect-slicer-instructions');
     expect(instructions.querySelector('strong')?.textContent).toBe('Connect to the VPN');
@@ -99,6 +102,7 @@ describe('ConnectSlicerPage', () => {
     signIn(['settings:read'], false);
     connectInfo({ auth_enabled: false });
     render(<ConnectSlicerPage />);
+    await waitForAuth();
 
     expect(await screen.findByText(/Personal access codes need user authentication/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Virtual Printer settings' })).toHaveAttribute(
@@ -114,6 +118,7 @@ describe('AccountMenu', () => {
     const onChangePassword = vi.fn();
     const user = userEvent.setup();
     render(<AccountMenu username="student" onChangePassword={onChangePassword} />);
+    await waitForAuth();
 
     await user.click(screen.getByRole('button', { name: 'Account' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('student');
@@ -129,6 +134,7 @@ describe('AccountMenu', () => {
   it('closes on Escape', async () => {
     const user = userEvent.setup();
     render(<AccountMenu username="student" onChangePassword={() => {}} />);
+    await waitForAuth();
 
     await user.click(screen.getByRole('button', { name: 'Account' }));
     expect(screen.getByRole('combobox', { name: 'Language' })).toHaveFocus();
@@ -153,6 +159,7 @@ describe('ConnectSlicerInstructionsCard', () => {
     );
     const user = userEvent.setup();
     render(<ConnectSlicerInstructionsCard />);
+    await waitForAuth();
 
     const box = await screen.findByLabelText('Instructions for users');
     await waitFor(() => expect(box).not.toBeDisabled());
@@ -165,6 +172,7 @@ describe('ConnectSlicerInstructionsCard', () => {
   it('is read-only without settings:update', async () => {
     signIn(['settings:read']);
     render(<ConnectSlicerInstructionsCard />);
+    await waitForAuth();
 
     await waitFor(() => expect(screen.getByLabelText('Instructions for users')).toBeDisabled());
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();

@@ -2,15 +2,15 @@
  * Test utilities and wrapper components.
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import type { RenderOptions } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { ThemeProvider } from '../contexts/ThemeContext';
 import { ToastProvider } from '../contexts/ToastContext';
-import { AuthProvider } from '../contexts/AuthContext';
+import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { EmbeddedCameraProvider } from '../contexts/EmbeddedCameraContext';
 
 // Create a new QueryClient for each test
@@ -25,6 +25,27 @@ function createTestQueryClient() {
         retry: false,
       },
     },
+  });
+}
+
+// AuthContext grants every permission until /auth/status and /auth/me have
+// answered. A test that checks what a signed-in user may see must wait for
+// that, or it asserts against the brief allow-all render (MSW 3 answers a
+// little later than MSW 2 did, which made such tests flaky).
+const authState = { loading: true };
+
+function AuthProbe() {
+  const { loading } = useAuth();
+  useEffect(() => {
+    authState.loading = loading;
+  }, [loading]);
+  return null;
+}
+
+/** Wait until the rendered tree has the signed-in user's real permissions. */
+export async function waitForAuth() {
+  await waitFor(() => {
+    if (authState.loading) throw new Error('auth is still loading');
   });
 }
 
@@ -44,6 +65,7 @@ function AllProviders({ children }: AllProvidersProps) {
             ``useAuth()`` throws "AuthContext must be used inside
             AuthProvider". */}
         <AuthProvider>
+          <AuthProbe />
           <ThemeProvider>
             <ToastProvider>
               <EmbeddedCameraProvider>{children}</EmbeddedCameraProvider>

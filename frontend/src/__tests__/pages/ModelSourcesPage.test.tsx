@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { render } from '../utils';
+import { render, waitForAuth } from '../utils';
 import { server } from '../mocks/server';
 import { ModelSourcesPage } from '../../pages/ModelSourcesPage';
 import { setAuthToken } from '../../api/client';
@@ -68,6 +68,7 @@ describe('ModelSourcesPage', () => {
     const user = userEvent.setup();
     sources({ manyfoldConfigured: true });
     render(<ModelSourcesPage />);
+    await waitForAuth();
 
     expect(screen.getByRole('heading', { name: 'Model Sources' })).toBeInTheDocument();
     const manyfoldTab = await screen.findByRole('tab', { name: 'Manyfold' });
@@ -84,6 +85,7 @@ describe('ModelSourcesPage', () => {
     sources({ manyfoldConfigured: true });
     window.history.replaceState({}, '', '/model-sources?tab=manyfold');
     render(<ModelSourcesPage />);
+    await waitForAuth();
     expect(await screen.findByText('Benchy')).toBeInTheDocument();
   });
 
@@ -91,6 +93,7 @@ describe('ModelSourcesPage', () => {
     sources({ manyfoldConfigured: true });
     signedInWith(['makerworld:view']);
     render(<ModelSourcesPage />);
+    await waitForAuth();
     expect(await screen.findByText('Import from MakerWorld')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).toBeNull();
   });
@@ -99,6 +102,7 @@ describe('ModelSourcesPage', () => {
     sources({ manyfoldConfigured: true });
     signedInWith(['manyfold:view']);
     render(<ModelSourcesPage />);
+    await waitForAuth();
     expect(await screen.findByText('Benchy')).toBeInTheDocument();
     expect(screen.queryByText('Import from MakerWorld')).toBeNull();
   });
@@ -107,6 +111,7 @@ describe('ModelSourcesPage', () => {
     const served = sources({ manyfoldConfigured: false });
     signedInWith(['makerworld:view', 'manyfold:view']);
     render(<ModelSourcesPage />);
+    await waitForAuth();
     expect(await screen.findByText('Import from MakerWorld')).toBeInTheDocument();
     // The answer must have arrived, or the tab is only missing because it hasn't yet.
     await waitFor(() => expect(served.status).toBeGreaterThan(0));
@@ -120,6 +125,7 @@ describe('ModelSourcesPage', () => {
     sources({ manyfoldConfigured: false });
     signedInWith(['makerworld:view', 'manyfold:view', 'settings:update']);
     render(<ModelSourcesPage />);
+    await waitForAuth();
     await user.click(await screen.findByRole('tab', { name: 'Manyfold' }));
     expect(await screen.findByText('Manyfold connection')).toBeInTheDocument();
   });
@@ -128,6 +134,7 @@ describe('ModelSourcesPage', () => {
     sources({ manyfoldConfigured: false });
     signedInWith(['manyfold:view']);
     render(<ModelSourcesPage />);
+    await waitForAuth();
     expect(await screen.findByText('Manyfold is not connected')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).toBeNull();
   });
