@@ -22,7 +22,7 @@ import io
 import logging
 import zipfile
 
-from lxml import etree
+from lxml import etree  # pyright: ignore[reportAttributeAccessIssue]  # lxml ships no stubs for etree
 
 logger = logging.getLogger(__name__)
 
