@@ -130,8 +130,7 @@ export function EmbeddedCameraProvider({ children }: { children: ReactNode }) {
   // a list fetched since this mounted counts: the cache can still hold the
   // last user's, and a fresh one would not be fetched again by itself.
   const queryClient = useQueryClient();
-  const [mountedAt] = useState(() => Date.now());
-  const { data: printers, dataUpdatedAt, isSuccess, isError } = useQuery({
+  const { data: printers, isFetchedAfterMount, isSuccess, isError } = useQuery({
     queryKey: ['printers'],
     queryFn: api.getPrinters,
     enabled: canView && cameras.size > 0,
@@ -139,7 +138,10 @@ export function EmbeddedCameraProvider({ children }: { children: ReactNode }) {
     staleTime: 0,
     refetchOnWindowFocus: false,
   });
-  const listFresh = isSuccess && dataUpdatedAt >= mountedAt;
+  // isFetchedAfterMount, not a timestamp comparison: a list cached in the same
+  // millisecond as the mount compared as fresh and showed the last user's
+  // overlay (seen as a flaky test in CI).
+  const listFresh = isSuccess && isFetchedAfterMount;
   const listChecked = listFresh || isError;
   useEffect(() => {
     if (!listFresh || !printers) return;

@@ -234,6 +234,23 @@ describe('EmbeddedCameraProvider', () => {
       // The storage is cleared at once, the overlay on the next render (#3893).
       await waitFor(() => expect(overlayCount()).toBe(0));
     });
+
+    it('does not take a list cached in the same millisecond as the mount for a fresh one', async () => {
+      localStorage.setItem('openEmbeddedCameras', JSON.stringify([{ id: 2, name: 'Office P1S' }]));
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => { release = resolve; });
+      server.use(http.get('/api/v1/printers/', async () => { await gate; return HttpResponse.json([PRINTERS[0]]); }));
+
+      // The cache written and the provider mounted within one clock tick.
+      const now = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
+      renderWithCache(PRINTERS);
+      now.mockRestore();
+      await screen.findByText('Archives');
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(overlayCount()).toBe(0);
+      release();
+      await waitFor(() => expect(localStorage.getItem('openEmbeddedCameras')).toBeNull());
+    });
   });
 
   it('keeps what other tabs stored when this one opens and closes a camera', async () => {
