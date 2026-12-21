@@ -120,6 +120,7 @@ from backend.app.services.library_folder_access import (
     visible_folder_ids,
 )
 from backend.app.services.pdf_thumbnail import generate_pdf_thumbnail
+from backend.app.services.plain_3mf_assembly import merge_nested_parts
 from backend.app.services.plate_thumbnail import inject_plate_thumbnails_if_missing
 from backend.app.services.print_confirmation import confirm_outcome_for_new_queue_item
 from backend.app.services.print_defaults import default_print_options
@@ -4806,6 +4807,9 @@ async def _run_slicer_with_fallback(
         # #3898: a file Bambuddy sliced before carries the slicer's
         # unescaped model_settings.config, which the CLI refuses to load.
         primary_bytes = repair_3mf_model_settings(primary_bytes)
+        # A CAD export whose objects nest inside one another (a print-in-place
+        # assembly) would be laid out apart by the CLI: keep it one object.
+        primary_bytes = await asyncio.to_thread(merge_nested_parts, primary_bytes)
 
         # #3919: OrcaSlicer has no mixed-color filaments; slicing a Bambu
         # Studio mixed project there would print every mix as one of its slots.

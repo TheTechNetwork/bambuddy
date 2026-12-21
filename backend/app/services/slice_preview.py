@@ -41,6 +41,7 @@ from io import BytesIO
 
 import defusedxml.ElementTree as ET
 
+from backend.app.services.plain_3mf_assembly import merge_nested_parts
 from backend.app.services.slicer_api import (
     SlicerApiError,
     SlicerApiService,
@@ -249,6 +250,8 @@ async def get_preview_filaments(
         # answered exactly. Applied before the G-code retry below so that
         # retry inherits it rather than reintroducing the markers.
         slice_bytes = repair_3mf_model_settings(sanitize_project_settings_sentinels(file_bytes))
+        # Same assembly handling as the real slice, so the preview matches it.
+        slice_bytes = await asyncio.to_thread(merge_nested_parts, slice_bytes)
 
         async def _slice(model_bytes: bytes):
             async with SlicerApiService(base_url=api_url, **svc_kwargs) as svc:
