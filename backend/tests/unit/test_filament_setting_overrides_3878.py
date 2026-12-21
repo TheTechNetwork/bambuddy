@@ -292,18 +292,24 @@ class TestFromFile:
         assert file_filament_setting_overrides(config) == []
 
 
+_ZIP_TIME = (2026, 1, 1, 0, 0, 0)
+
+
 def _sliced(filaments: int) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("3D/3dmodel.model", "<model/>")
+        # Fixed entry times: zip stores each entry's time to the 2 seconds,
+        # so two builds straddling a step would differ byte for byte.
+        archive.writestr(zipfile.ZipInfo("3D/3dmodel.model", _ZIP_TIME), "<model/>", zipfile.ZIP_DEFLATED)
         archive.writestr(
-            _SETTINGS,
+            zipfile.ZipInfo(_SETTINGS, _ZIP_TIME),
             json.dumps(
                 {
                     "filament_settings_id": [PLA] * filaments,
                     "different_settings_to_system": [""] * (filaments + 2),
                 }
             ),
+            zipfile.ZIP_DEFLATED,
         )
     return buffer.getvalue()
 
