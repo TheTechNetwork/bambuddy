@@ -422,25 +422,48 @@ export function PrintModal({
   // Queries
   const { data: settings } = useUiSettings();
 
+  // Options the user changed in this dialog. The settings defaults below can
+  // arrive after the first click; they must not undo it.
+  const touchedPrintOptions = useRef<Set<keyof PrintOptions>>(new Set());
+  const userSetPrintOptions = useCallback(
+    (update: PrintOptions | ((prev: PrintOptions) => PrintOptions)) => {
+      setPrintOptions((prev) => {
+        const next = typeof update === 'function' ? update(prev) : update;
+        for (const key of Object.keys(next) as (keyof PrintOptions)[]) {
+          if (next[key] !== prev[key]) touchedPrintOptions.current.add(key);
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
   // Sync print option defaults from settings once available
   const printDefaultsApplied = useRef(false);
   useEffect(() => {
     // A resumed run keeps the options it was submitted with.
     if (!settings || printDefaultsApplied.current || mode === 'edit-queue-item' || resumedSettings) return;
     printDefaultsApplied.current = true;
-    setPrintOptions((prev) => ({
-      bed_levelling: settings.default_bed_levelling ?? DEFAULT_PRINT_OPTIONS.bed_levelling,
-      flow_cali: settings.default_flow_cali ?? DEFAULT_PRINT_OPTIONS.flow_cali,
-      vibration_cali: settings.default_vibration_cali ?? DEFAULT_PRINT_OPTIONS.vibration_cali,
-      layer_inspect: settings.default_layer_inspect ?? DEFAULT_PRINT_OPTIONS.layer_inspect,
-      timelapse: settings.default_timelapse ?? DEFAULT_PRINT_OPTIONS.timelapse,
-      nozzle_offset_cali: settings.default_nozzle_offset_cali ?? DEFAULT_PRINT_OPTIONS.nozzle_offset_cali,
-      confirm_outcome: settings.default_confirm_outcome ?? DEFAULT_PRINT_OPTIONS.confirm_outcome,
-      // Not a settings default: seeded from the file or archive below (#3576).
-      clears_plate: prev.clears_plate,
-      preheat_override: DEFAULT_PRINT_OPTIONS.preheat_override,
-      preheat_chamber_target_override: DEFAULT_PRINT_OPTIONS.preheat_chamber_target_override,
-    }));
+    setPrintOptions((prev) => {
+      const keep = <K extends keyof PrintOptions>(key: K, value: PrintOptions[K]): PrintOptions[K] =>
+        touchedPrintOptions.current.has(key) ? prev[key] : value;
+      return {
+        bed_levelling: keep('bed_levelling', settings.default_bed_levelling ?? DEFAULT_PRINT_OPTIONS.bed_levelling),
+        flow_cali: keep('flow_cali', settings.default_flow_cali ?? DEFAULT_PRINT_OPTIONS.flow_cali),
+        vibration_cali: keep('vibration_cali', settings.default_vibration_cali ?? DEFAULT_PRINT_OPTIONS.vibration_cali),
+        layer_inspect: keep('layer_inspect', settings.default_layer_inspect ?? DEFAULT_PRINT_OPTIONS.layer_inspect),
+        timelapse: keep('timelapse', settings.default_timelapse ?? DEFAULT_PRINT_OPTIONS.timelapse),
+        nozzle_offset_cali: keep('nozzle_offset_cali', settings.default_nozzle_offset_cali ?? DEFAULT_PRINT_OPTIONS.nozzle_offset_cali),
+        confirm_outcome: keep('confirm_outcome', settings.default_confirm_outcome ?? DEFAULT_PRINT_OPTIONS.confirm_outcome),
+        // Not a settings default: seeded from the file or archive below (#3576).
+        clears_plate: prev.clears_plate,
+        preheat_override: keep('preheat_override', DEFAULT_PRINT_OPTIONS.preheat_override),
+        preheat_chamber_target_override: keep(
+          'preheat_chamber_target_override',
+          DEFAULT_PRINT_OPTIONS.preheat_chamber_target_override,
+        ),
+      };
+    });
   }, [settings, mode, resumedSettings]);
 
   // Sync stagger defaults from settings once available
@@ -2848,7 +2871,7 @@ export function PrintModal({
             {(mode === 'create' || effectivePrinterCount > 0 || (assignmentMode === 'model' && targetModel)) && (
               <PrintOptionsPanel
                 options={printOptions}
-                onChange={setPrintOptions}
+                onChange={userSetPrintOptions}
                 defaultExpanded={!!initialSelectedPrinterIds?.length}
                 showDualNozzleOptions={showDualNozzleOptions}
               />
@@ -2940,7 +2963,7 @@ export function PrintModal({
                 type="button"
                 aria-pressed={printOptions.confirm_outcome}
                 title={t('printModal.askForOutcomeTitle')}
-                onClick={() => setPrintOptions((prev) => ({ ...prev, confirm_outcome: !prev.confirm_outcome }))}
+                onClick={() => userSetPrintOptions((prev) => ({ ...prev, confirm_outcome: !prev.confirm_outcome }))}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm transition-colors ${
                   printOptions.confirm_outcome
                     ? 'bg-bambu-green/20 border-bambu-green text-bambu-green'
@@ -2961,7 +2984,7 @@ export function PrintModal({
                 title={clearsPlateLocked ? t('printers.permission.noControl') : t('printModal.clearsPlateTitle')}
                 onClick={() => {
                   setClearsPlateDecided(true);
-                  setPrintOptions((prev) => ({ ...prev, clears_plate: !clearsPlateShown }));
+                  userSetPrintOptions((prev) => ({ ...prev, clears_plate: !clearsPlateShown }));
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                   clearsPlateShown

@@ -2004,6 +2004,33 @@ describe('PrintModal', () => {
       expect(pill()).toHaveAttribute('aria-pressed', 'true');
     });
 
+    it('keeps a click made before the settings defaults arrive', async () => {
+      // The settings load after the dialog opens; applying their defaults
+      // must not undo an option the user already changed.
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        http.get('/api/v1/settings/', async () => {
+          await gate;
+          return HttpResponse.json({ default_confirm_outcome: false, currency: 'USD' });
+        }),
+      );
+      const user = userEvent.setup();
+      render(
+        <PrintModal mode="create" archiveId={1} archiveName="Benchy" initialSelectedPrinterIds={[1]} onClose={mockOnClose} />
+      );
+
+      await user.click(pill());
+      expect(pill()).toHaveAttribute('aria-pressed', 'true');
+      release();
+      await waitFor(() => expect(screen.getByText(panelRowDesc)).toBeInTheDocument());
+      // Give the settings query and the defaults effect time to land.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(pill()).toHaveAttribute('aria-pressed', 'true');
+    });
+
     it('shares its state with the row inside Print Options', async () => {
       const user = userEvent.setup();
       render(
