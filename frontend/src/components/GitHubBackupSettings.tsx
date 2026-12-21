@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Github,
+  GitFork,
   Play,
   Clock,
   CheckCircle,
@@ -669,7 +669,7 @@ export function GitHubBackupSettings() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Github className="w-5 h-5 text-gray-400" />
+                <GitFork className="w-5 h-5 text-gray-400" />
                 <h2 className="text-lg font-semibold text-white">{t('backup.githubBackup')}</h2>
               </div>
               {config && (

@@ -27,12 +27,14 @@ const HAS_PRIORITY_SUFFIX = ' · has priority';
 const PRIORITY_IN_SUFFIX = /^(.*) · priority in (\d+) h$/s;
 
 const NO_MATCH_PREFIX = 'No matching material/color. Waiting on ';
+// Escape every regex metacharacter, not just the ones these prefixes hold today.
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 // A translatable clause: at the start of a part or after "; " (cross-model
 // reasons are "<model>: <reason>" joined by "; "), with an optional model label.
 // Its text runs to the next "; <label>: " or the end, because the filament list
 // itself is "; "-joined.
 const CLAUSE = new RegExp(
-  `(^|; )((?:[^;]*?: )?)(${FILAMENT_PREFIX}|${NO_MATCH_PREFIX.replace(/[./]/g, '\\$&')})(.*?)(?=; [^;:|]+: |$)`,
+  `(^|; )((?:[^;]*?: )?)(${escapeRegExp(FILAMENT_PREFIX)}|${escapeRegExp(NO_MATCH_PREFIX)})(.*?)(?=; [^;:|]+: |$)`,
   'gs',
 );
 

@@ -22,7 +22,7 @@ const PRINTERS = [
 let sent: Sent[];
 
 async function record(request: Request) {
-  let body: Record<string, unknown> | null = null;
+  let body: Record<string, unknown> | null;
   try {
     body = (await request.json()) as Record<string, unknown>;
   } catch {

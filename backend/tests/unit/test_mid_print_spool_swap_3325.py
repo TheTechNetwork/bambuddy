@@ -374,7 +374,7 @@ class TestSpoolman:
         with patch("backend.app.services.printer_manager.printer_manager.get_status", return_value=state):
             swaps = _swap_splitter(1, None, None, 0, completed=True)
 
-        assert swaps.shares(*EXT, 1, 40.0) == pytest.approx([(4, 10.0), (9, 30.0)])
+        assert swaps.shares(*EXT, 1, 40.0) == [(4, pytest.approx(10.0)), (9, pytest.approx(30.0))]
 
     @pytest.mark.asyncio
     async def test_a_tray_change_segment_is_split_too(self):

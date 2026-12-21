@@ -111,7 +111,7 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 
 # Install dependencies: the pinned versions that ship (see "Dependencies" below)
 pip install -r requirements.lock
-pip install -r requirements-dev.txt  # Dev/test dependencies (pytest, ruff, bandit, etc.)
+pip install -r requirements-dev.lock  # Dev/test dependencies (pytest, ruff, bandit, etc.)
 
 # Install pre-commit hooks
 pip install pre-commit

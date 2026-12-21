@@ -52,7 +52,7 @@ beforeEach(() => {
   sent = [];
   const record = async (request: Request) => {
     const url = new URL(request.url);
-    let body: unknown = null;
+    let body: unknown;
     try {
       body = await request.json();
     } catch {

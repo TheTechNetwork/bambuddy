@@ -344,7 +344,7 @@ export function AMSHistoryModal({
                       borderRadius: '8px',
                       color: textPrimary,
                     }}
-                    labelFormatter={(ts) => new Date(ts).toLocaleString(undefined, applyTimeFormat({
+                    labelFormatter={(ts) => new Date(Number(ts)).toLocaleString(undefined, applyTimeFormat({
                       year: 'numeric',
                       month: 'short',
                       day: 'numeric',

@@ -96,7 +96,7 @@ async def test_existing_rows_read_false(legacy_engine, table):
         await run_migrations(conn)
 
     async with legacy_engine.begin() as conn:
-        value = (await conn.execute(text(f"SELECT clears_plate FROM {table} WHERE id = 1"))).scalar_one()
+        value = (await conn.execute(text(f"SELECT clears_plate FROM {table} WHERE id = 1"))).scalar_one()  # nosec B608 - table names come from the fixed TABLES list
     assert value is not None
     assert bool(value) is False
 
@@ -138,13 +138,13 @@ async def test_migration_is_idempotent(legacy_engine):
         await run_migrations(conn)
     async with legacy_engine.begin() as conn:
         for table in TABLES:
-            await conn.execute(text(f"UPDATE {table} SET clears_plate = TRUE WHERE id = 1"))
+            await conn.execute(text(f"UPDATE {table} SET clears_plate = TRUE WHERE id = 1"))  # nosec B608 - table names come from the fixed TABLES list
     async with legacy_engine.begin() as conn:
         await run_migrations(conn)
 
     async with legacy_engine.begin() as conn:
         for table in TABLES:
-            value = (await conn.execute(text(f"SELECT clears_plate FROM {table} WHERE id = 1"))).scalar_one()
+            value = (await conn.execute(text(f"SELECT clears_plate FROM {table} WHERE id = 1"))).scalar_one()  # nosec B608 - table names come from the fixed TABLES list
             assert bool(value) is True, table
 
 

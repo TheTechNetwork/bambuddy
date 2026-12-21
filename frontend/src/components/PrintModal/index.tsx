@@ -916,6 +916,8 @@ export function PrintModal({
   const perPlateReqsPending = perPlateReqQueries.some((q) => q.isPending);
   const perPlateReqsFailed = perPlateReqQueries.some((q) => q.isError);
 
+  // Each query's last update stamp, as one string the memo below can key on.
+  const perPlateReqStamp = perPlateReqQueries.map((q) => q.dataUpdatedAt).join('|');
   const perPlateReqs = useMemo(() => {
     const byPlate = new Map<number, FilamentReqsData>();
     selectedPlateIds.forEach((plateId, i) => {
@@ -927,7 +929,7 @@ export function PrintModal({
     // render) and not on a spread of their data (a dep array whose *length* changes
     // with the plate count, which React treats as always-changed and warns about).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPlateIds, perPlateReqQueries.map((q) => q.dataUpdatedAt).join('|')]);
+  }, [selectedPlateIds, perPlateReqStamp]);
 
   // Per-plate twin of `mappingFilamentReqs`: slot ids are global to the file, so
   // one override applies to every plate that prints that slot (#3133).

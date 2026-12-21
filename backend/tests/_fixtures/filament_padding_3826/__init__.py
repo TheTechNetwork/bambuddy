@@ -94,5 +94,8 @@ def make_3mf(name: str, *, plates: int = 1, extra: dict[str, bytes] | None = Non
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for path, data in entries.items():
-            archive.writestr(path, data)
+            # A fixed entry time keeps two builds of the same project byte-equal;
+            # zip stores the time to the 2 seconds, so a live clock made tests
+            # that compare two builds fail when it ticked over between them.
+            archive.writestr(zipfile.ZipInfo(path, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
     return buffer.getvalue()

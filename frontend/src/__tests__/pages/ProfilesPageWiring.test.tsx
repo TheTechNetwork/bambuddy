@@ -38,7 +38,7 @@ let sent: Sent[];
 let authenticated: boolean;
 
 async function record(request: Request) {
-  let body: unknown = null;
+  let body: unknown;
   try {
     body = await request.json();
   } catch {

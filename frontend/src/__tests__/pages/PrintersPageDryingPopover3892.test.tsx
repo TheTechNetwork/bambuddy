@@ -15,7 +15,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { render } from '../utils';
+import { render, waitForAuth } from '../utils';
 import { PrintersPage } from '../../pages/PrintersPage';
 import { http, HttpResponse } from 'msw';
 import { server } from '../mocks/server';
@@ -252,6 +252,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
   it('prefills the temperature, time and filament from the plan, not from the first spool', async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     await waitFor(() => expect(tempInput().value).toBe('55'));
@@ -267,6 +268,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
   it("says what the limit costs, and gives each spool its own temperature", async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     // Only the consequence: the rows already carry each temperature.
@@ -301,6 +303,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     expect((await screen.findByTestId('drying-plan-limiting')).textContent).toBe('Slots 1, 3 want 65°C and will only partly dry');
@@ -313,6 +316,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     expect((await screen.findByTestId('drying-plan-limiting')).textContent).toBe('PETG Basic Black wants 65°C and will only partly dry · 12h set by slot 1');
@@ -327,6 +331,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     server.use(http.get('/api/v1/printers/:id/ams/:amsId/drying-plan', () => HttpResponse.json(agreed)));
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     await waitFor(() => expect(screen.getByTestId('drying-header-settings').textContent).toBe('55°C · 8h'));
@@ -361,6 +366,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     const pullOut = await screen.findByTestId('drying-plan-pull-out');
@@ -385,6 +391,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
   it('flags a temperature above what a spool takes, on its row and under the rows, until it comes down', async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
     await waitFor(() => expect(tempInput().value).toBe('55'));
     expect(screen.queryByTestId('drying-plan-over')).not.toBeInTheDocument();
@@ -418,6 +425,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
     await waitFor(() => expect(tempInput().value).toBe('50'));
 
@@ -439,6 +447,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
     const confirm = await screen.findByTestId('drying-start-confirm');
     expect(confirm).toBeDisabled();
@@ -473,6 +482,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
     // Escape closes it before the AMS 2 Pro's plan answers; then the AMS HT's opens.
     await user.keyboard('{Escape}');
@@ -495,6 +505,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
     await screen.findByTestId('drying-plan');
     const callsBefore = planCalls;
@@ -531,6 +542,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     // "2d ago" with a history icon; a screen reader hears "Dried 2d ago".
@@ -555,6 +567,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     const row = await screen.findByTestId('drying-slot-3');
@@ -597,6 +610,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     const row = await screen.findByTestId('drying-slot-3');
@@ -617,6 +631,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     const confirm = await screen.findByTestId('drying-start-confirm');
@@ -650,6 +665,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<PrintersPage />);
+      await waitForAuth();
       await openPopover(user);
       await user.click(await screen.findByRole('button', { name: 'Later' }));
       expect(screen.getByTestId('drying-start-confirm').textContent).toBe('Schedule');
@@ -672,6 +688,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     expect(await screen.findByTestId('drying-plan-failed')).toBeInTheDocument();
@@ -684,6 +701,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     useAms3h();
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     const tiles = await screen.findByTestId('drying-slot-tiles');
@@ -716,6 +734,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     await user.click(await screen.findByTestId('drying-slot-7'));
@@ -765,6 +784,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     const row = await screen.findByTestId('drying-slot-5');
@@ -807,6 +827,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<PrintersPage />);
+      await waitForAuth();
       await openPopover(user);
       await screen.findByTestId('drying-plan');
       expect(planFor).not.toContain('fed');
@@ -833,6 +854,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<PrintersPage />);
+      await waitForAuth();
       await openPopover(user);
       await screen.findByTestId('drying-plan');
       const before = planFor.length;
@@ -889,6 +911,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     const row = await screen.findByTestId('drying-slot-5');
@@ -905,6 +928,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     });
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     const rfid = await screen.findByTestId('drying-slot-7');
@@ -923,6 +947,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
     useAms3h();
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     const tiles = await screen.findByTestId('drying-slot-tiles');
@@ -933,6 +958,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
   it('keeps the header on what Start will run as the settings change', async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
     await waitFor(() => expect(screen.getByTestId('drying-header-settings').textContent).toBe('55°C · 8h'));
 
@@ -946,6 +972,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
   it('names every control and spans the slider over the dryer range only', async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
     const dialog = await screen.findByRole('dialog');
 
@@ -968,6 +995,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
   it('turns spool rotation on with a labelled switch', async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user);
 
     const rotate = await screen.findByRole('switch', { name: 'Rotate spool during drying' });
@@ -983,6 +1011,7 @@ describe('PrintersPage - drying popover from the drying plan (#3892)', () => {
   it('moves focus into the popover on open and back to the flame button on close', async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await waitFor(() => expect(screen.getAllByTitle('Start Drying').length).toBeGreaterThan(0));
     const flame = screen.getAllByTitle('Start Drying')[0];
     await user.click(flame);
@@ -1047,6 +1076,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
   it('opens the running cycle instead of stopping it', async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user, 'Drying status');
 
     const view = await screen.findByTestId('drying-status-view');
@@ -1072,6 +1102,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user, 'Drying status');
 
     const view = await screen.findByTestId('drying-status-view');
@@ -1088,6 +1119,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user, 'Drying status');
 
     const view = await screen.findByTestId('drying-status-view');
@@ -1099,6 +1131,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
   it('stops the cycle on a confirming second click and closes the view', async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user, 'Drying status');
 
     const stop = await screen.findByTestId('drying-status-stop');
@@ -1120,13 +1153,14 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<PrintersPage />);
+      await waitForAuth();
       await openPopover(user, 'Drying status');
       const stop = await screen.findByTestId('drying-status-stop');
       await user.click(stop);
       expect(stop.textContent).toBe('Confirm stop');
 
       await vi.advanceTimersByTimeAsync(4_100);
-      expect(stop.textContent).toBe('Stop Drying');
+      await waitFor(() => expect(screen.getByTestId('drying-status-stop').textContent).toBe('Stop Drying'));
       expect(stopCalls).toBe(0);
     } finally {
       vi.useRealTimers();
@@ -1136,6 +1170,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
   it('Change opens the settings and leaves the cycle running', async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user, 'Drying status');
 
     await user.click(await screen.findByTestId('drying-status-change'));
@@ -1157,6 +1192,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
   it('Back and Escape return from Change to the running cycle; a second Escape closes', async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user, 'Drying status');
 
     await user.click(await screen.findByTestId('drying-status-change'));
@@ -1182,6 +1218,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
   it('Restart with these settings stops the running cycle, then starts the new one', async () => {
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user, 'Drying status');
     await user.click(await screen.findByTestId('drying-status-change'));
     await waitFor(() => expect(tempInput().value).toBe('55'));
@@ -1207,6 +1244,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
     );
     const user = userEvent.setup();
     render(<PrintersPage />);
+    await waitForAuth();
     await openPopover(user, 'Drying status');
     await user.click(await screen.findByTestId('drying-status-change'));
     const confirm = await screen.findByTestId('drying-start-confirm');
@@ -1252,6 +1290,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<PrintersPage />);
+      await waitForAuth();
       await clickRestart(user);
 
       // Cooling down: polled, nothing started.
@@ -1283,6 +1322,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<PrintersPage />);
+      await waitForAuth();
       await clickRestart(user);
 
       await vi.advanceTimersByTimeAsync(16_000);
@@ -1311,6 +1351,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<PrintersPage />);
+      await waitForAuth();
       await clickRestart(user);
 
       // While it waits for the AMS: no way back to the status view's Stop.
@@ -1334,6 +1375,7 @@ describe('PrintersPage - drying button while a cycle runs (#3892)', () => {
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       render(<PrintersPage />);
+      await waitForAuth();
       await openPopover(user, 'Drying status');
       expect(await screen.findByTestId('drying-status-view')).toBeInTheDocument();
 

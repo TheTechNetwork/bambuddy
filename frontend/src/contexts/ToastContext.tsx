@@ -227,7 +227,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         const existingJobIndex = existingJobs.findIndex((j) => j.jobId === jobId);
         const existingJob = existingJobIndex >= 0 ? existingJobs[existingJobIndex] : undefined;
 
-        let nextJob: DispatchToastJob | null = null;
+        let nextJob: DispatchToastJob | null;
         const sourceName =
           detail.file_name
           || existingJob?.sourceName

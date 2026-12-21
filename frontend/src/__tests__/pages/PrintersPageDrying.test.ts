@@ -213,9 +213,8 @@ describe('rotate tray option', () => {
   it('resets to false when opening popover for a new AMS unit', () => {
     // Mirrors the popover open logic: setDryingRotateTray(false) is called
     // each time the popover opens for any AMS unit
-    let rotateTray = true; // user enabled it for previous AMS
-    // Simulates opening popover for a different AMS
-    rotateTray = false; // setDryingRotateTray(false)
+    // Opening it for a different AMS resets what the previous one had on.
+    const rotateTray = false; // setDryingRotateTray(false)
     expect(rotateTray).toBe(false);
   });
 });

@@ -131,7 +131,10 @@ window.scrollTo = vi.fn();
       // ``window.location.assign(url)`` calls the function with the
       // proxy as ``this``, which jsdom still accepts because its
       // Location methods unwrap their receiver internally.
-      return Reflect.get(target, prop, receiver);
+      // jsdom 26+ checks that a Location getter runs on a real Location,
+      // so getters get the target, not the proxy, as their receiver.
+      void receiver;
+      return Reflect.get(target, prop, target);
     },
   });
   Object.defineProperty(window, 'location', {

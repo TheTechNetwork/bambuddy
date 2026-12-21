@@ -25,10 +25,10 @@ import inspect
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 from fastapi import FastAPI
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, iter_route_contexts
 from jsonschema import Draft202012Validator
 from mcp_types import ToolAnnotations
 from starlette.responses import FileResponse, StreamingResponse
@@ -180,6 +180,13 @@ _TOKEN_SEGMENT = re.compile(r"^(token|.+-token|\{token\})$")
 _MAX_DESCRIPTION = 1200
 
 
+# FastAPI 0.16x keeps included routers nested in ``app.routes``. Walk the
+# effective routes, each with its full path, the way FastAPI's own OpenAPI
+# does: a RouteContext forwards every attribute to its effective APIRoute.
+def api_routes(app: FastAPI) -> list[APIRoute]:
+    return [cast(APIRoute, ctx) for ctx in iter_route_contexts(app.routes) if isinstance(ctx.original_route, APIRoute)]
+
+
 class InvalidArguments(Exception):
     """The arguments do not fit the tool; the message is for the caller."""
 
@@ -231,7 +238,7 @@ class RouteTool:
         annotations and exclusions are not this tool's.
         """
         scope = {"type": "http", "method": self.method, "path": path, "root_path": "", "headers": []}
-        for route in app.routes:
+        for route in iter_route_contexts(app.routes):
             if route.matches(scope)[0] is Match.FULL:
                 return getattr(route, "endpoint", None) is self.endpoint
         return False
@@ -397,11 +404,10 @@ def _is_write_alias(route: APIRoute, app: FastAPI) -> bool:
     as a read-only tool it would stop camera streams without a confirmation.
     """
     return any(
-        isinstance(other, APIRoute)
-        and other.endpoint is route.endpoint
+        other.endpoint is route.endpoint
         and other.path_format == route.path_format
-        and bool(other.methods - {"GET", "HEAD", "OPTIONS"})
-        for other in app.routes
+        and bool((other.methods or set()) - {"GET", "HEAD", "OPTIONS"})
+        for other in api_routes(app)
     )
 
 
@@ -580,11 +586,11 @@ def build_route_tools(app: FastAPI, reserved: Iterable[str] = ()) -> list[RouteT
     taken = set(reserved)
     seen: set[tuple[str, str]] = set()
     tools: list[RouteTool] = []
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.include_in_schema or not _exposable(route):
+    for route in api_routes(app):
+        if not route.include_in_schema or not _exposable(route):
             continue
         operations = spec.get("paths", {}).get(route.path_format, {})
-        for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
+        for method in sorted((route.methods or set()) - {"HEAD", "OPTIONS"}):
             operation = operations.get(method.lower())
             # Some routes are registered with and without a trailing slash.
             key = (method, route.path_format.rstrip("/"))
