@@ -8,5 +8,24 @@
     "managerFilePatterns": [
       "/(^|/)requirements(-dev|-typecheck)?\\.lock$/"
     ]
-  }
+  },
+  "packageRules": [
+    {
+      "description": "Hold TypeScript below 7 until typescript-eslint supports it: every release so far requires typescript >=4.8.4 <6.1.0, so npm cannot resolve 7 next to it (#79). Lift when typescript-eslint's peer range includes 7.",
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7"
+    },
+    {
+      "description": "Hold Python below 3.15 until the locked wheels exist for it: fast-simplification 0.2.0 ships cp310-cp314 only, and the image has no compiler to build it (#74). Lift when the lock installs on 3.15.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "allowedVersions": "<3.15"
+    }
+  ]
 }
