@@ -446,10 +446,15 @@ describe('KProfilesView on a hotend rack printer', () => {
     );
   });
 
-  async function renderRack() {
+  async function renderRack({ waitForHotends = true } = {}) {
     const user = userEvent.setup();
     render(<KProfilesView />);
     await screen.findByText('Polymaker PETG 0.4 N1');
+    // The hotends come with the printer's status, which can land after the
+    // profiles; Import and Add wait for them, and so must a user.
+    if (waitForHotends) {
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled());
+    }
     return user;
   }
 
@@ -577,7 +582,7 @@ describe('KProfilesView on a hotend rack printer', () => {
       http.get('*/api/v1/printers/', () => HttpResponse.json([{ id: 1, name: 'H3C', model: 'H3C', is_active: true, nozzle_count: 1, supports_nozzle_flow_type: true }])),
       http.get('*/api/v1/printers/:id/status', () => new Promise(() => {})),
     );
-    await renderRack();
+    await renderRack({ waitForHotends: false });
 
     expect(screen.getByRole('button', { name: 'Add Profile' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
