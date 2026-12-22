@@ -140,6 +140,12 @@ jobs:
     needs: [changes]
     continue-on-error: true
     steps:
+      # The self-hosted runner image leaves /home/runner writable by other
+      # users, and pip-audit's platformdirs refuses a cache under it. Keep
+      # caches in the job's temp dir until the image is fixed.
+      - name: Use a private cache dir
+        run: echo "XDG_CACHE_HOME=$RUNNER_TEMP/xdg-cache" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
