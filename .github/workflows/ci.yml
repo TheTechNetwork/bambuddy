@@ -122,9 +122,15 @@ jobs:
           # PyJWT fix exists or will exist. Bambuddy is safe: backend/app/core/auth.py:184 uses
           # secrets.token_urlsafe(64) (~86 chars of entropy) for auto-generated secrets and
           # rejects file-loaded secrets shorter than 32 chars at :177. Keep ignored permanently.
+          #
+          # CVE-2026-137940: Pillow ImageMath integer divide/modulo of INT32_MIN by -1
+          # traps (SIGFPE). No fixed release yet. Bambuddy never imports ImageMath
+          # (git grep -n ImageMath backend spoolbuddy finds nothing), so the crash
+          # path is unreachable. Remove once Pillow ships a fix and Renovate bumps it.
           pip-audit --desc on \
             --ignore-vuln CVE-2026-4539 \
-            --ignore-vuln CVE-2025-45768
+            --ignore-vuln CVE-2025-45768 \
+            --ignore-vuln CVE-2026-137940
 
   backend-tests:
     name: Backend Tests (shard ${{ matrix.shard }}/4)

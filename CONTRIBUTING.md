@@ -215,11 +215,16 @@ Regenerating needs [uv](https://docs.astral.sh/uv/) (`pip install uv`):
 
 ```bash
 # After adding or changing a dependency (keeps every other pin)
-uv pip compile requirements.txt --universal --python-version 3.11 -o requirements.lock
+uv pip compile --universal --python-version=3.11 --output-file=requirements.lock requirements.txt
 
 # Moving every package to its newest version, on purpose (e.g. before a release)
-uv pip compile requirements.txt --universal --python-version 3.11 --upgrade -o requirements.lock
+uv pip compile --universal --python-version=3.11 --upgrade --output-file=requirements.lock requirements.txt
+
+# The dev/test lock, constrained to the runtime pins
+uv pip compile --constraint=requirements.lock --universal --python-version=3.11 --output-file=requirements-dev.lock requirements-dev.txt
 ```
+
+Keep the long `--option=value` forms: Renovate reads the command from each lock's header and cannot regenerate a lock whose header uses short (`-o`, `-c`) or space-separated options.
 
 Then regenerate the type-check lock (command in `requirements-typecheck.txt`), install the new lock into your venv, and run the full test suite before committing.
 
