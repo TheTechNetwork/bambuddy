@@ -238,10 +238,15 @@ jobs:
           # Regenerate after adding slow tests:
           #   cd backend && python -m pytest tests/ --store-durations \
           #     --durations-path tests/.test_durations
+          # --maxprocesses 4: -n auto counts every core the pod can see, which
+          # on the self-hosted runners is the whole node, and one worker per
+          # node core exhausts the pod's memory (the runner was killed
+          # mid-shard). 4 matches the GitHub-hosted runners this suite was
+          # tuned on.
           python -m pytest tests/ \
             --tb=short \
             --timeout=60 --timeout-method=thread \
-            -n auto \
+            -n auto --maxprocesses 4 \
             --splits 4 --group ${{ matrix.shard }} \
             --durations-path tests/.test_durations
 
@@ -575,7 +580,7 @@ jobs:
               --tb=short \
               --timeout=60 --timeout-method=thread \
               -p no:cacheprovider \
-              -n auto \
+              -n auto --maxprocesses 4 \
               --splits 4 --group ${{ matrix.shard }} \
               --durations-path backend/tests/.test_durations
 
@@ -645,7 +650,7 @@ jobs:
               --tb=short \
               --timeout=60 --timeout-method=thread \
               -p no:cacheprovider \
-              -n auto
+              -n auto --maxprocesses 4
 
       - name: Show logs on failure
         if: failure()
