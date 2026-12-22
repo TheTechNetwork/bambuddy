@@ -229,7 +229,9 @@ jobs:
           pip install -r requirements-dev.lock
 
       - name: Run tests (shard ${{ matrix.shard }}/4)
-        timeout-minutes: 20
+        # Limits sized for the self-hosted runners, where a shard runs about 5x
+        # slower than on GitHub-hosted ones; they stop hangs, not slow pods.
+        timeout-minutes: 45
         run: |
           cd backend
           # -v dropped: 5300+ "PASSED foo::bar" lines per worker eat 30-60s
@@ -295,7 +297,7 @@ jobs:
           pip install -r requirements-dev.lock
 
       - name: Run tests
-        timeout-minutes: 5
+        timeout-minutes: 15
         run: |
           cd spoolbuddy
           python -m pytest tests/ --tb=short --timeout=60 --timeout-method=thread
@@ -349,7 +351,7 @@ jobs:
           pip install -r requirements.lock
 
       - name: Upgrade from older releases and compare with a fresh install
-        timeout-minutes: 10
+        timeout-minutes: 25
         run: python scripts/check_postgres_upgrade.py --url postgresql://postgres:ci@localhost:5432/postgres
 
   # ============================================================================
@@ -510,7 +512,7 @@ jobs:
 
       - name: Run tests
         # 1.4.0 has 543 test files; the run took longer than 10 minutes
-        timeout-minutes: 20
+        timeout-minutes: 45
         working-directory: frontend
         run: npm run test:run
 
@@ -553,7 +555,7 @@ jobs:
     runs-on: thetechnetwork-runners
     if: needs.changes.outputs.docker == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes]
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
