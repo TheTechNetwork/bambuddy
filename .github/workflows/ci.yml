@@ -35,28 +35,42 @@ jobs:
     runs-on: thetechnetwork-runners
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       backend: ${{ steps.areas.outputs.backend }}
       frontend: ${{ steps.areas.outputs.frontend }}
       docker: ${{ steps.areas.outputs.docker }}
     steps:
-      # Plain git rather than the gh CLI, which the self-hosted runner image
-      # does not ship. Full history so the PR's base commit is present.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
+      # The PR's file list from the API, through the runner's own Python: the
+      # self-hosted image has no gh, and a full-history checkout of a large
+      # repo can outlast this job's timeout on the cluster's network.
       - id: areas
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           if [ "$EVENT" != pull_request ]; then
             printf 'backend=true\nfrontend=true\ndocker=true\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          files=$(git diff --name-only "$BASE...$HEAD")
+          files=$(python3 - <<'PY'
+          import json, os, urllib.request
+          repo, pr, token = os.environ["GITHUB_REPOSITORY"], os.environ["PR"], os.environ["GH_TOKEN"]
+          page = 1
+          while True:
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{repo}/pulls/{pr}/files?per_page=100&page={page}",
+                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  batch = json.load(r)
+              for f in batch:
+                  print(f["filename"])
+              if len(batch) < 100:
+                  break
+              page += 1
+          PY
+          )
           printf '%s\n' "$files"
           has() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
           ci='^\.github/workflows/ci\.yml$'
