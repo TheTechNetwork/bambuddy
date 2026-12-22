@@ -21,6 +21,7 @@ on:
       - 'requirements.txt'
       - 'requirements.lock'
       - '.github/workflows/fork-image.yml'
+      - '.grype.yaml'
   pull_request:
     branches: [main]
     paths:
@@ -33,6 +34,7 @@ on:
       - 'requirements.txt'
       - 'requirements.lock'
       - '.github/workflows/fork-image.yml'
+      - '.grype.yaml'
   workflow_dispatch:
 
 permissions:
