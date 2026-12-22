@@ -41,8 +41,10 @@ BUILD_DIR = INSTALLER_DIR / "build"
 STAGING = BUILD_DIR / "staging"
 DOWNLOADS = BUILD_DIR / "downloads"
 
-# Python 3.13 — matches Dockerfile (python:3.13-slim-trixie). Bump when
-# the Dockerfile bumps; the Windows installer should track production.
+# The embedded Python the installer ships. Keep it on the Dockerfile's minor
+# (python:3.x-slim-trixie) so Windows runs what production runs; Renovate
+# raises the patch and holds the minor below what the lock's wheels support.
+# renovate: datasource=python-version depName=python
 PYTHON_VERSION = "3.13.1"
 PYTHON_EMBED_URL = f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embed-amd64.zip"
 

@@ -9,6 +9,18 @@
       "/(^|/)requirements(-dev|-typecheck)?\\.lock$/"
     ]
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The Windows installer's embedded Python (installers/windows/build.py), annotated with a '# renovate:' comment on the line above.",
+      "managerFilePatterns": [
+        "/^installers/windows/build\\.py$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nPYTHON_VERSION = \"(?<currentValue>[^\"]+)\""
+      ]
+    }
+  ],
   "packageRules": [
     {
       "description": "Hold TypeScript below 7 until typescript-eslint supports it: every release so far requires typescript >=4.8.4 <6.1.0, so npm cannot resolve 7 next to it (#79). Lift when typescript-eslint's peer range includes 7.",
@@ -18,9 +30,10 @@
       "allowedVersions": "<7"
     },
     {
-      "description": "Hold Python below 3.15 until the locked wheels exist for it: fast-simplification 0.2.0 ships cp310-cp314 only, and neither the image nor the Windows installer build has a compiler to build it (#74). Covers the image tags (docker python) and the workflow setup-python versions (actions/python-versions). Lift when the lock installs on 3.15.",
+      "description": "Hold Python below 3.15 until the locked wheels exist for it: fast-simplification 0.2.0 ships cp310-cp314 only, and neither the image nor the Windows installer build has a compiler to build it (#74). Covers the image tags (docker python), the Windows installer's embedded Python (python-version) and the workflow setup-python versions (actions/python-versions). Lift when the lock installs on 3.15.",
       "matchDatasources": [
         "docker",
+        "python-version",
         "github-releases"
       ],
       "matchPackageNames": [

@@ -4,6 +4,8 @@ name: Windows Installer
 #
 # Triggers:
 #   - Tag push matching v* (release builds, uploaded as a release asset)
+#   - Pull requests touching the installer's inputs (build only: no signing,
+#     no publish job)
 #   - Manual dispatch (for testing the build pipeline)
 #
 # Release tags are Authenticode-signed through the SignPath Foundation OSS
@@ -27,6 +29,17 @@ on:
   push:
     tags:
       - 'v*'
+  # Build (never sign or publish) on pull requests that change what goes into
+  # the installer, so a broken installer shows up before a release tag.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'installers/windows/**'
+      - 'requirements.txt'
+      - 'requirements.lock'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
+      - '.github/workflows/windows-installer.yml'
   workflow_dispatch:
     inputs:
       sign:
@@ -46,6 +59,11 @@ on:
 permissions:
   contents: write
   actions: read
+
+concurrency:
+  # A newer push to the same PR supersedes the build; tag builds never cancel.
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -124,6 +142,7 @@ jobs:
 
   publish:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     # Sized to sit outside the signing wait below: an hour for a human to
     # approve the request in the SignPath UI, plus headroom for the download,
