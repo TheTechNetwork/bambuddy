@@ -18,12 +18,14 @@
       "allowedVersions": "<7"
     },
     {
-      "description": "Hold Python below 3.15 until the locked wheels exist for it: fast-simplification 0.2.0 ships cp310-cp314 only, and the image has no compiler to build it (#74). Lift when the lock installs on 3.15.",
+      "description": "Hold Python below 3.15 until the locked wheels exist for it: fast-simplification 0.2.0 ships cp310-cp314 only, and neither the image nor the Windows installer build has a compiler to build it (#74). Covers the image tags (docker python) and the workflow setup-python versions (actions/python-versions). Lift when the lock installs on 3.15.",
       "matchDatasources": [
-        "docker"
+        "docker",
+        "github-releases"
       ],
       "matchPackageNames": [
-        "python"
+        "python",
+        "actions/python-versions"
       ],
       "allowedVersions": "<3.15"
     }
