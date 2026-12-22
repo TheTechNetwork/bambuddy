@@ -50,7 +50,7 @@ env:
 jobs:
   build:
     if: github.repository_owner == 'TheTechNetwork'
-    runs-on: ubuntu-latest
+    runs-on: thetechnetwork-runners
     permissions:
       contents: read
       packages: write

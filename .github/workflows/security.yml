@@ -44,7 +44,7 @@ permissions:
 jobs:
   bandit:
     name: Python Security Analysis (Bandit)
-    runs-on: ubuntu-latest
+    runs-on: thetechnetwork-runners
     permissions:
       contents: read
       security-events: write
@@ -72,7 +72,7 @@ jobs:
 
   trivy:
     name: Container Security Scan (Trivy)
-    runs-on: ubuntu-latest
+    runs-on: thetechnetwork-runners
     permissions:
       contents: read
       security-events: write
@@ -132,7 +132,7 @@ jobs:
 
   backend-audit:
     name: Backend Security Audit
-    runs-on: ubuntu-latest
+    runs-on: thetechnetwork-runners
     permissions:
       contents: read
       issues: write
@@ -290,7 +290,7 @@ jobs:
 
   frontend-audit:
     name: Frontend Security Audit
-    runs-on: ubuntu-latest
+    runs-on: thetechnetwork-runners
     permissions:
       contents: read
       issues: write
