@@ -41,6 +41,12 @@ env:
 permissions:
   contents: read
 
+concurrency:
+  # A newer push to the same branch supersedes the run; scheduled and main
+  # runs are never cancelled by a pull request's.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   bandit:
     name: Python Security Analysis (Bandit)
