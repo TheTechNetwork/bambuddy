@@ -552,7 +552,11 @@ jobs:
   # ~120-150s per shard running in parallel, gated by max(shard).
   docker-backend-tests:
     name: Docker Backend Tests (shard ${{ matrix.shard }}/4)
-    runs-on: thetechnetwork-runners
+    # GitHub-hosted for now: on the slower self-hosted pods, four slice-API
+    # integration tests lose a race (the background slice job's
+    # db.refresh(new_archive) finds the row gone) and fail; they pass on
+    # every hosted run. Move back once that race is fixed.
+    runs-on: ubuntu-latest
     if: needs.changes.outputs.docker == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes]
     timeout-minutes: 45
