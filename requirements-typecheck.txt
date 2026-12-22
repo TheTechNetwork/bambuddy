@@ -8,8 +8,10 @@
 #
 # Added or changed a dependency in requirements.txt? Regenerate requirements.lock
 # first (see CONTRIBUTING.md), then this lock, keeping every other pin:
-#   uv pip compile requirements-typecheck.txt --python-version 3.11 \
-#       --python-platform x86_64-unknown-linux-gnu -o requirements-typecheck.lock
+#   uv pip compile --python-version=3.11 \
+#       --output-file=requirements-typecheck.lock requirements-typecheck.txt
+# (Run it on x86_64 Linux. Keep the long --option=value forms: Renovate reads
+# this command from the lock's header and rejects short or spaced options.)
 # If that moves the pin of a package already in the lock and the type check
 # then reports errors in code you did not touch, regenerate the baseline as
 # below in the same commit.
