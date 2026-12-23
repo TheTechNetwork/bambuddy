@@ -47,7 +47,7 @@ DOWNLOADS = BUILD_DIR / "downloads"
 # (python:3.x-slim-trixie) so Windows runs what production runs; Renovate
 # raises the patch and holds the minor below what the lock's wheels support.
 # renovate: datasource=python-version depName=python
-PYTHON_VERSION = "3.13.1"
+PYTHON_VERSION = "3.14.11"
 PYTHON_EMBED_URL = f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embed-amd64.zip"
 
 # NSSM 2.24 is the long-time stable build (no new release since 2014).
