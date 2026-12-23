@@ -4,6 +4,12 @@
     "github>unabandoned/renovate-config"
   ],
   "forkProcessing": "enabled",
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 2,
+  "vulnerabilityAlerts": {
+    "prConcurrentLimit": 0,
+    "prHourlyLimit": 0
+  },
   "pip-compile": {
     "managerFilePatterns": [
       "/(^|/)requirements(-dev|-typecheck)?\\.lock$/"
@@ -22,6 +28,62 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "Throttle CI load: one PR for all non-major Python dependencies updates instead of one each, so a wave of bumps costs one CI run. Majors stay separate.",
+      "matchCategories": [
+        "python"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "Python dependencies (non-major)"
+    },
+    {
+      "description": "Throttle CI load: one PR for all non-major npm dependencies updates instead of one each, so a wave of bumps costs one CI run. Majors stay separate.",
+      "matchCategories": [
+        "js"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "npm dependencies (non-major)"
+    },
+    {
+      "description": "Throttle CI load: one PR for all non-major GitHub Actions updates instead of one each, so a wave of bumps costs one CI run. Majors stay separate.",
+      "matchCategories": [
+        "ci"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "GitHub Actions (non-major)"
+    },
+    {
+      "description": "Throttle CI load: one PR for all non-major Docker images updates instead of one each, so a wave of bumps costs one CI run. Majors stay separate.",
+      "matchCategories": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "Docker images (non-major)"
+    },
     {
       "description": "Hold TypeScript below 7 until typescript-eslint supports it: every release so far requires typescript >=4.8.4 <6.1.0, so npm cannot resolve 7 next to it (#79). Lift when typescript-eslint's peer range includes 7.",
       "matchPackageNames": [

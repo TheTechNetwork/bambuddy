@@ -1,4 +1,0 @@
-# Labels of the org's self-hosted runners (Actions Runner Controller scale set).
-self-hosted-runner:
-  labels:
-    - thetechnetwork-runners

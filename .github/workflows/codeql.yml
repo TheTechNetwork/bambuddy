@@ -20,7 +20,7 @@ concurrency:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     permissions:
       security-events: write
     strategy:

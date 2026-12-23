@@ -53,7 +53,7 @@ jobs:
     # PRs build amd64 only, on the self-hosted runners. The push to main builds
     # amd64 + arm64 through QEMU, which needs binfmt_misc on the host: the
     # runner pods cannot mount it, so that stays on GitHub-hosted runners.
-    runs-on: ${{ github.event_name == 'pull_request' && 'thetechnetwork-runners' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write

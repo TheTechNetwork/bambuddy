@@ -32,7 +32,7 @@ jobs:
 
   changes:
     name: Changed areas
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
@@ -86,7 +86,7 @@ jobs:
 
   backend-lint:
     name: Backend Lint
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes]
     steps:
@@ -111,7 +111,7 @@ jobs:
 
   backend-typecheck:
     name: Backend Type Check
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes]
     steps:
@@ -149,7 +149,7 @@ jobs:
 
   backend-security:
     name: Backend Security
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes]
     continue-on-error: true
@@ -195,14 +195,11 @@ jobs:
 
   backend-tests:
     name: Backend Tests (shard ${{ matrix.shard }}/4)
-    # GitHub-hosted for now, like docker-backend-tests: the SQLite test
-    # engine is one shared in-memory connection (StaticPool), so the slice
-    # tests' background job and the test's 20 Hz status polls interleave
-    # transactions on it, and on slower runners a poll's commit/rollback can
-    # drop the job's new archive row. Move back once the harness gives each
-    # session its own connection.
     runs-on: ubuntu-latest
-    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    # The suite runs once per PR, in docker-backend-tests (the image that
+    # ships); these host-Python shards run on pushes to main only, so a PR
+    # takes 4 hosted test jobs instead of 8.
+    if: github.event_name == 'push' && needs.changes.outputs.backend == 'true'
     needs: [changes, backend-lint]
     strategy:
       # Don't cancel sibling shards if one fails — we want every shard's
@@ -277,7 +274,7 @@ jobs:
     # in the Bambuddy image; its tests stub the hardware libraries (gpiod,
     # spidev, smbus2), so they need only the backend's pinned packages.
     name: SpoolBuddy Tests
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes, backend-lint]
     steps:
@@ -313,7 +310,7 @@ jobs:
     # older releases' code, upgrades them and compares each with a fresh
     # install (see scripts/check_postgres_upgrade.py).
     name: PostgreSQL Upgrade Check
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes, backend-lint]
     services:
@@ -366,7 +363,7 @@ jobs:
 
   frontend-lint:
     name: Frontend Lint
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes]
     steps:
@@ -393,7 +390,7 @@ jobs:
 
   frontend-security:
     name: Frontend Security
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes]
     continue-on-error: true
@@ -472,7 +469,7 @@ jobs:
 
   frontend-typecheck:
     name: Frontend Type Check
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes]
     steps:
@@ -499,7 +496,7 @@ jobs:
 
   frontend-tests:
     name: Frontend Tests
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes, frontend-lint, frontend-typecheck]
     steps:
@@ -524,7 +521,7 @@ jobs:
 
   frontend-build:
     name: Frontend Build
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes, frontend-tests]
     steps:
@@ -558,9 +555,8 @@ jobs:
   # ~120-150s per shard running in parallel, gated by max(shard).
   docker-backend-tests:
     name: Docker Backend Tests (shard ${{ matrix.shard }}/4)
-    # GitHub-hosted for now: same shared-connection race as backend-tests.
     runs-on: ubuntu-latest
-    if: needs.changes.outputs.docker == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    if: (needs.changes.outputs.docker == 'true' || needs.changes.outputs.backend == 'true') && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes]
     timeout-minutes: 45
     strategy:
@@ -609,7 +605,7 @@ jobs:
 
   docker-test:
     name: Docker Build
-    runs-on: thetechnetwork-runners
+    runs-on: ubuntu-latest
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.docker == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner) }}
     # The integration suite alone takes well over 20 minutes on a runner.
     timeout-minutes: 40
