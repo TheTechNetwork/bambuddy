@@ -4,6 +4,7 @@
     "github>unabandoned/renovate-config"
   ],
   "forkProcessing": "enabled",
+  "rebaseWhen": "conflicted",
   "prConcurrentLimit": 3,
   "prHourlyLimit": 2,
   "vulnerabilityAlerts": {
