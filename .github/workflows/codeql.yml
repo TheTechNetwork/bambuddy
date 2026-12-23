@@ -11,6 +11,12 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A newer push to the same branch supersedes the run; scheduled and main
+  # runs are never cancelled by a pull request's.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
@@ -24,6 +30,14 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The TypeScript extractor needs node on PATH. GitHub-hosted runners
+      # ship it; the self-hosted runner image does not.
+      - name: Set up Node for the TypeScript extractor
+        if: matrix.language == 'javascript-typescript'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7

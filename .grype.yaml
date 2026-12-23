@@ -1,0 +1,16 @@
+# Fork: grype config for ghcr.io/thetechnetwork/bambuddy (Dockerfile.fork),
+# read by the scan in .github/workflows/fork-image.yml.
+ignore:
+  # FFmpeg 9.0.2 bundled inside the opencv-python-headless 5.1.0.95 wheel; the
+  # critical CVEs (CVE-2026-135736, CVE-2026-135743) are fixed in FFmpeg 9.1,
+  # and no OpenCV wheel ships it yet (checked 2026-12-22). Bambuddy never
+  # reaches OpenCV's FFmpeg: it only calls cv2.imdecode/imread/imencode on
+  # JPEG/PNG stills (external_camera.py, plate_detection.py), never
+  # VideoCapture/VideoWriter. Camera streams go through Debian's own ffmpeg
+  # package, which is scanned normally. Keyed to 9.0.2 so the next OpenCV
+  # wheel (Renovate) is scanned in full; delete this rule then.
+  - package:
+      name: ffmpeg
+      version: 9.0.2
+      type: binary
+    reason: "Bundled in opencv-python-headless 5.1.0.95; Bambuddy uses OpenCV for still images only, never its FFmpeg video I/O; no fixed wheel yet (2026-12-22)."

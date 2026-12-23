@@ -30,6 +30,8 @@ import os
 import shutil
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -41,8 +43,10 @@ BUILD_DIR = INSTALLER_DIR / "build"
 STAGING = BUILD_DIR / "staging"
 DOWNLOADS = BUILD_DIR / "downloads"
 
-# Python 3.13 — matches Dockerfile (python:3.13-slim-trixie). Bump when
-# the Dockerfile bumps; the Windows installer should track production.
+# The embedded Python the installer ships. Keep it on the Dockerfile's minor
+# (python:3.x-slim-trixie) so Windows runs what production runs; Renovate
+# raises the patch and holds the minor below what the lock's wheels support.
+# renovate: datasource=python-version depName=python
 PYTHON_VERSION = "3.13.1"
 PYTHON_EMBED_URL = f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embed-amd64.zip"
 
@@ -60,6 +64,9 @@ FFMPEG_URL = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffm
 
 # get-pip.py for bootstrapping pip into the embedded distribution
 GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py"
+
+DOWNLOAD_ATTEMPTS = 4
+DOWNLOAD_BACKOFF_SECONDS = 5
 
 # C++ runtime DLLs the embeddable distribution does NOT ship. The python.org
 # embeddable zip includes vcruntime140.dll but not vcruntime140_1.dll or
@@ -85,10 +92,31 @@ def download(url: str, dest: Path) -> Path:
         log(f"already downloaded: {dest.name}")
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
-    log(f"downloading {url}")
-    with urllib.request.urlopen(url) as resp, open(dest, "wb") as f:  # noqa: S310 — pinned URLs
-        shutil.copyfileobj(resp, f)
-    return dest
+    # Release CDNs answer the odd 5xx or drop a connection (a GitHub
+    # releases 504 failed a build); retry those with backoff. A 4xx is a
+    # wrong URL, so it fails at once. A partial file is never left behind,
+    # or the "already downloaded" check above would keep it.
+    tmp = dest.with_name(dest.name + ".part")
+    for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        log(f"downloading {url}" + (f" (attempt {attempt}/{DOWNLOAD_ATTEMPTS})" if attempt > 1 else ""))
+        try:
+            with urllib.request.urlopen(url, timeout=120) as resp, open(tmp, "wb") as f:  # noqa: S310 — pinned URLs
+                shutil.copyfileobj(resp, f)
+        except urllib.error.HTTPError as e:
+            tmp.unlink(missing_ok=True)
+            if e.code < 500 or attempt == DOWNLOAD_ATTEMPTS:
+                raise
+            log(f"HTTP {e.code} from {url}; retrying")
+        except (urllib.error.URLError, OSError) as e:
+            tmp.unlink(missing_ok=True)
+            if attempt == DOWNLOAD_ATTEMPTS:
+                raise
+            log(f"{e} downloading {url}; retrying")
+        else:
+            tmp.replace(dest)
+            return dest
+        time.sleep(DOWNLOAD_BACKOFF_SECONDS * 2 ** (attempt - 1))
+    raise AssertionError("unreachable")
 
 
 def unzip(zip_path: Path, dest: Path) -> None:

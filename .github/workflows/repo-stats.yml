@@ -11,6 +11,9 @@ permissions:
 jobs:
   repo-stats:
     name: repo-stats
+    # Upstream's stats for maziggy/bambuddy; needs its token and gh-pages, so
+    # it fails every day in a fork.
+    if: github.repository == 'maziggy/bambuddy'
     runs-on: ubuntu-latest
     steps:
       - name: run-ghrs

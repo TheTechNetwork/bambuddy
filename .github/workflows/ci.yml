@@ -26,13 +26,69 @@ permissions:
 
 jobs:
   # ============================================================================
+  # Which areas a pull request touches. Each job below runs only for its own
+  # area on pull requests; pushes to main and manual runs check everything.
+  # ============================================================================
+
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.areas.outputs.backend }}
+      frontend: ${{ steps.areas.outputs.frontend }}
+      docker: ${{ steps.areas.outputs.docker }}
+    steps:
+      # The PR's file list from the API, through the runner's own Python: the
+      # self-hosted image has no gh, and a full-history checkout of a large
+      # repo can outlast this job's timeout on the cluster's network.
+      - id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            printf 'backend=true\nfrontend=true\ndocker=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(python3 - <<'PY'
+          import json, os, urllib.request
+          repo, pr, token = os.environ["GITHUB_REPOSITORY"], os.environ["PR"], os.environ["GH_TOKEN"]
+          page = 1
+          while True:
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{repo}/pulls/{pr}/files?per_page=100&page={page}",
+                  headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  batch = json.load(r)
+              for f in batch:
+                  print(f["filename"])
+              if len(batch) < 100:
+                  break
+              page += 1
+          PY
+          )
+          printf '%s\n' "$files"
+          has() { if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
+          ci='^\.github/workflows/ci\.yml$'
+          {
+            echo "backend=$(has "^(backend|spoolbuddy|tests|\.basedpyright)/|^requirements|^pyproject\.toml$|$ci")"
+            echo "frontend=$(has "^frontend/|$ci")"
+            echo "docker=$(has "^(backend|frontend|spoolbuddy|static)/|^Dockerfile|^docker-compose|^\.dockerignore$|^requirements|$ci")"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  # ============================================================================
   # Backend Checks
   # ============================================================================
 
   backend-lint:
     name: Backend Lint
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
+    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    needs: [changes]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -56,7 +112,8 @@ jobs:
   backend-typecheck:
     name: Backend Type Check
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
+    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    needs: [changes]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -93,7 +150,8 @@ jobs:
   backend-security:
     name: Backend Security
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
+    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    needs: [changes]
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -127,7 +185,10 @@ jobs:
           # traps (SIGFPE). No fixed release yet. Bambuddy never imports ImageMath
           # (git grep -n ImageMath backend spoolbuddy finds nothing), so the crash
           # path is unreachable. Remove once Pillow ships a fix and Renovate bumps it.
-          pip-audit --desc on \
+          # --cache-dir: pip-audit's default cache lookup (platformdirs) refuses
+          # any path under /home/runner on the self-hosted runners, whose image
+          # leaves that dir writable by other users.
+          pip-audit --cache-dir "$RUNNER_TEMP/pip-audit-cache" --desc on \
             --ignore-vuln CVE-2026-4539 \
             --ignore-vuln CVE-2025-45768 \
             --ignore-vuln CVE-2026-137940
@@ -135,8 +196,11 @@ jobs:
   backend-tests:
     name: Backend Tests (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
-    needs: backend-lint
+    # The suite runs once per PR, in docker-backend-tests (the image that
+    # ships); these host-Python shards run on pushes to main only, so a PR
+    # takes 4 hosted test jobs instead of 8.
+    if: github.event_name == 'push' && needs.changes.outputs.backend == 'true'
+    needs: [changes, backend-lint]
     strategy:
       # Don't cancel sibling shards if one fails — we want every shard's
       # failure list, not just the first one, so a single PR push shows
@@ -168,7 +232,9 @@ jobs:
           pip install -r requirements-dev.lock
 
       - name: Run tests (shard ${{ matrix.shard }}/4)
-        timeout-minutes: 20
+        # Limits sized for the self-hosted runners, where a shard runs about 5x
+        # slower than on GitHub-hosted ones; they stop hangs, not slow pods.
+        timeout-minutes: 45
         run: |
           cd backend
           # -v dropped: 5300+ "PASSED foo::bar" lines per worker eat 30-60s
@@ -191,10 +257,15 @@ jobs:
           # Regenerate after adding slow tests:
           #   cd backend && python -m pytest tests/ --store-durations \
           #     --durations-path tests/.test_durations
+          # --maxprocesses 4: -n auto counts every core the pod can see, which
+          # on the self-hosted runners is the whole node, and one worker per
+          # node core exhausts the pod's memory (the runner was killed
+          # mid-shard). 4 matches the GitHub-hosted runners this suite was
+          # tuned on.
           python -m pytest tests/ \
             --tb=short \
             --timeout=60 --timeout-method=thread \
-            -n auto \
+            -n auto --maxprocesses 4 \
             --splits 4 --group ${{ matrix.shard }} \
             --durations-path tests/.test_durations
 
@@ -204,8 +275,8 @@ jobs:
     # spidev, smbus2), so they need only the backend's pinned packages.
     name: SpoolBuddy Tests
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
-    needs: backend-lint
+    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    needs: [changes, backend-lint]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -229,7 +300,7 @@ jobs:
           pip install -r requirements-dev.lock
 
       - name: Run tests
-        timeout-minutes: 5
+        timeout-minutes: 15
         run: |
           cd spoolbuddy
           python -m pytest tests/ --tb=short --timeout=60 --timeout-method=thread
@@ -240,8 +311,8 @@ jobs:
     # install (see scripts/check_postgres_upgrade.py).
     name: PostgreSQL Upgrade Check
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
-    needs: backend-lint
+    if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    needs: [changes, backend-lint]
     services:
       postgres:
         # The version the docker-compose example and the wiki use.
@@ -283,7 +354,7 @@ jobs:
           pip install -r requirements.lock
 
       - name: Upgrade from older releases and compare with a fresh install
-        timeout-minutes: 10
+        timeout-minutes: 25
         run: python scripts/check_postgres_upgrade.py --url postgresql://postgres:ci@localhost:5432/postgres
 
   # ============================================================================
@@ -293,7 +364,8 @@ jobs:
   frontend-lint:
     name: Frontend Lint
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
+    if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    needs: [changes]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -319,7 +391,8 @@ jobs:
   frontend-security:
     name: Frontend Security
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
+    if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    needs: [changes]
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -397,7 +470,8 @@ jobs:
   frontend-typecheck:
     name: Frontend Type Check
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
+    if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    needs: [changes]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -423,8 +497,8 @@ jobs:
   frontend-tests:
     name: Frontend Tests
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
-    needs: [frontend-lint, frontend-typecheck]
+    if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    needs: [changes, frontend-lint, frontend-typecheck]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -441,15 +515,15 @@ jobs:
 
       - name: Run tests
         # 1.4.0 has 543 test files; the run took longer than 10 minutes
-        timeout-minutes: 20
+        timeout-minutes: 45
         working-directory: frontend
         run: npm run test:run
 
   frontend-build:
     name: Frontend Build
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
-    needs: [frontend-tests]
+    if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    needs: [changes, frontend-tests]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -482,8 +556,9 @@ jobs:
   docker-backend-tests:
     name: Docker Backend Tests (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
-    timeout-minutes: 20
+    if: (needs.changes.outputs.docker == 'true' || needs.changes.outputs.backend == 'true') && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
+    needs: [changes]
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -524,17 +599,17 @@ jobs:
               --tb=short \
               --timeout=60 --timeout-method=thread \
               -p no:cacheprovider \
-              -n auto \
+              -n auto --maxprocesses 4 \
               --splits 4 --group ${{ matrix.shard }} \
               --durations-path backend/tests/.test_durations
 
   docker-test:
     name: Docker Build
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.docker == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner) }}
     # The integration suite alone takes well over 20 minutes on a runner.
     timeout-minutes: 40
-    needs: [backend-tests, frontend-build]
+    needs: [changes, backend-tests, frontend-build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -594,7 +669,7 @@ jobs:
               --tb=short \
               --timeout=60 --timeout-method=thread \
               -p no:cacheprovider \
-              -n auto
+              -n auto --maxprocesses 4
 
       - name: Show logs on failure
         if: failure()
