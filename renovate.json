@@ -30,6 +30,13 @@
   ],
   "packageRules": [
     {
+      "description": "Hold jsdom below 31.3 until a Vitest release can read its Blobs: 31.3 moved the internals Vitest 5.1.2 reaches into, so every test that uploads a file fails (vitest-dev/vitest#12288, #75). Lift when a Vitest release fixes it.",
+      "matchPackageNames": [
+        "jsdom"
+      ],
+      "allowedVersions": "<31.3"
+    },
+    {
       "description": "Throttle CI load: one PR for all non-major Python dependencies updates instead of one each, so a wave of bumps costs one CI run. Majors stay separate.",
       "matchCategories": [
         "python"
@@ -111,13 +118,6 @@
         "overrides"
       ],
       "rangeStrategy": "bump"
-    },
-    {
-      "description": "Hold jsdom below 31.3 until a Vitest release can read its Blobs: 31.3 moved the internals Vitest 5.1.2 reaches into, so every test that uploads a file fails (vitest-dev/vitest#12288, #75). Lift when a Vitest release fixes it.",
-      "matchPackageNames": [
-        "jsdom"
-      ],
-      "allowedVersions": "<31.3"
     }
   ]
 }
