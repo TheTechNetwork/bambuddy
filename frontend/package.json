@@ -89,7 +89,7 @@
     "globals": "17.15.0",
     "jsdom": "26.1.0",
     "knip": "6.57.0",
-    "msw": "3.0.12",
+    "msw": "3.0.13",
     "postcss": "8.5.35",
     "remark-parse": "11.0.0",
     "tailwindcss": "4.3.5",
