@@ -25,4 +25,4 @@
 -r requirements.lock
 
 # Exact pin: the baseline is only valid for one checker version.
-basedpyright==1.40.2
+basedpyright==1.40.3
