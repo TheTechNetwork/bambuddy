@@ -104,6 +104,13 @@
         "actions/python-versions"
       ],
       "allowedVersions": "<3.15"
+    },
+    {
+      "description": "npm overrides: bump the override's range in package.json instead of updating only the lock. A lock-only update makes Renovate run 'npm install <pkg>@<ver>', which npm rejects with EOVERRIDE because the override then 'conflicts with direct dependency' (#92, minimatch).",
+      "matchDepTypes": [
+        "overrides"
+      ],
+      "rangeStrategy": "bump"
     }
   ]
 }
