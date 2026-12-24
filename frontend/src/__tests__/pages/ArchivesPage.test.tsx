@@ -809,11 +809,18 @@ describe('ArchivesPage', () => {
   });
 
   describe('merge duplicates button', () => {
+    // Until the auth status arrives the page allows everything, so the merge
+    // banner flashes up and goes again while the user is being fetched. A test
+    // that looks before /auth/me has answered can catch that flash and lose it
+    // mid-assertion on a slow runner; renderSignedIn waits it out.
+    let meServed: Promise<void> = Promise.resolve();
     const signInWith = (permissions: string[]) => {
       setAuthToken('merge-token', 'session');
+      let served!: () => void;
+      meServed = new Promise((resolve) => { served = resolve; });
       server.use(
         http.get('*/api/v1/auth/status', () => HttpResponse.json({ auth_enabled: true, requires_setup: false })),
-        http.get('/api/v1/auth/me', () => HttpResponse.json({
+        http.get('/api/v1/auth/me', () => { served(); return HttpResponse.json({
           id: 7,
           username: 'operator',
           is_active: true,
@@ -821,14 +828,18 @@ describe('ArchivesPage', () => {
           groups: [],
           permissions,
           created_at: '2026-08-18T00:00:00Z',
-        })),
+        }); }),
         http.get('*/api/v1/archives/merge-preview', () => HttpResponse.json({ groups: [] })),
       );
+    };
+    const renderSignedIn = async (ui: React.ReactElement) => {
+      render(ui);
+      await meServed;
     };
 
     it('opens the merge dialog for a user who may update and delete all archives', async () => {
       signInWith(['archives:read_all', 'archives:update_all', 'archives:delete_all']);
-      render(<ArchivesPage />);
+      await renderSignedIn(<ArchivesPage />);
 
       fireEvent.click(await screen.findByRole('button', { name: 'Merge duplicates' }));
       expect(await screen.findByText('No duplicates to merge.')).toBeInTheDocument();
@@ -837,11 +848,11 @@ describe('ArchivesPage', () => {
     it('offers the merge while duplicates exist, until dismissed', async () => {
       signInWith(['archives:read_all', 'archives:update_all', 'archives:delete_all']);
       server.use(http.get('*/api/v1/archives/merge-count', () => HttpResponse.json({ groups: 3 })));
-      render(<ArchivesPage />);
+      await renderSignedIn(<ArchivesPage />);
 
       const banner = await screen.findByTestId('merge-banner');
       expect(banner).toHaveTextContent('3 group(s) of archives hold the same file');
-      fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      fireEvent.click(within(banner).getByRole('button', { name: 'Dismiss' }));
 
       await waitFor(() => expect(screen.queryByTestId('merge-banner')).toBeNull());
       expect(window.localStorage.setItem).toHaveBeenCalledWith('archiveMergeBannerDismissed', '3');
@@ -853,7 +864,7 @@ describe('ArchivesPage', () => {
       );
       signInWith(['archives:read_all', 'archives:update_all', 'archives:delete_all']);
       server.use(http.get('*/api/v1/archives/merge-count', () => HttpResponse.json({ groups: 4 })));
-      render(<ArchivesPage />);
+      await renderSignedIn(<ArchivesPage />);
 
       expect(await screen.findByTestId('merge-banner')).toBeInTheDocument();
       vi.mocked(window.localStorage.getItem).mockReset();
@@ -868,7 +879,7 @@ describe('ArchivesPage', () => {
         const navigate = useNavigate();
         return <button onClick={() => navigate('/archives?highlight=1')}>go</button>;
       }
-      render(<><ArchivesPage /><GoTo /></>);
+      await renderSignedIn(<><ArchivesPage /><GoTo /></>);
       await screen.findByTestId('merge-banner');
 
       groups = 0;
@@ -889,7 +900,7 @@ describe('ArchivesPage', () => {
           return HttpResponse.json({ groups: 2 });
         }),
       );
-      render(<ArchivesPage />);
+      await renderSignedIn(<ArchivesPage />);
 
       await waitFor(() => expect(counted).toBe(true));
       await screen.findByRole('button', { name: 'Merge duplicates' });
@@ -909,7 +920,7 @@ describe('ArchivesPage', () => {
           return HttpResponse.json({ groups: 3 });
         }),
       );
-      render(<ArchivesPage />);
+      await renderSignedIn(<ArchivesPage />);
 
       await waitFor(() => expect(counted).toBe(true));
       await screen.findByRole('button', { name: 'Merge duplicates' });
@@ -919,7 +930,7 @@ describe('ArchivesPage', () => {
 
     it('is offered in the Duplicates collection', async () => {
       signInWith(['archives:read_all', 'archives:update_all', 'archives:delete_all']);
-      render(<ArchivesPage />);
+      await renderSignedIn(<ArchivesPage />);
 
       await screen.findByRole('button', { name: 'Merge duplicates' });
       expect(screen.queryByText(/can be merged into one, with every print of them/)).toBeNull();
@@ -929,7 +940,7 @@ describe('ArchivesPage', () => {
 
     it('is not there for a user who may only update all archives', async () => {
       signInWith(['archives:read_all', 'archives:update_all', 'archives:delete_own']);
-      render(<ArchivesPage />);
+      await renderSignedIn(<ArchivesPage />);
 
       await screen.findByText('Archives');
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Merge duplicates' })).toBeNull());
