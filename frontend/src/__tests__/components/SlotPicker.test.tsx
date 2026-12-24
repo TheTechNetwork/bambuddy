@@ -114,7 +114,7 @@ describe('SlotPicker', () => {
     // `Multicolor` is what turns the stops into a conic sweep; a slot with no
     // extra stops would be a flat linear-gradient of one colour.
     expect(swatch.style.backgroundImage).toContain('conic-gradient');
-    expect(swatch.style.backgroundImage).toContain('#00FF00');
+    expect(swatch.style.backgroundImage).toContain('rgb(0, 255, 0)');
   });
 
   it('shows each slot\'s hex and marks the one that matches exactly', async () => {

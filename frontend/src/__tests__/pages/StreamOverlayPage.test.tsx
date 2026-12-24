@@ -113,7 +113,7 @@ describe('StreamOverlayPage', () => {
   });
 
   it.each(['1', '2'])('sizes custom logos against the portrait canvas in artwork %s', async (artwork) => {
-    server.use(http.get('/api/v1/settings/overlay-logo', () => new HttpResponse(new Blob(['png'], { type: 'image/png' }))));
+    server.use(http.get('/api/v1/settings/overlay-logo', () => new HttpResponse('png', { headers: { 'Content-Type': 'image/png' } })));
     renderOverlayPage(1, `?layout=portrait&artwork=${artwork}&logo=1`);
     expect(await screen.findByAltText('Custom logo')).toHaveStyle({ maxWidth: '216px', maxHeight: '268.8px' });
   });
@@ -124,7 +124,7 @@ describe('StreamOverlayPage', () => {
       const { container } = renderOverlayPage(1, `?${layout}artwork=${artwork}&progressFrom=%23ff0000&progressTo=%230000ff`);
       await screen.findByAltText('Bambuddy');
       const bar = container.querySelector('[style*="width: 45%"]');
-      expect(bar).toHaveStyle({ width: '45%', background: 'linear-gradient(to right, #ff0000, #0000ff)' });
+      expect(bar).toHaveStyle({ width: '45%', backgroundImage: 'linear-gradient(to right, #ff0000, #0000ff)' });
       for (const text of [screen.getByText('Progress'), screen.getByText('45%')]) {
         expect(text).toHaveStyle({
           'background-image': 'linear-gradient(to right, #ff0000, #0000ff)',

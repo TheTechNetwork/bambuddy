@@ -189,7 +189,7 @@ describe('ImagePreviewModal', () => {
 
       fireEvent.pointerMove(content, { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 160, clientY: 140 });
 
-      expect(translateOf(image)).toBe('0px, 0px');
+      expect(translateOf(image)).toBe('0px');
     });
 
     it('drops it on the first buttonless move, so a later touch is not read as a pinch', async () => {
@@ -202,14 +202,14 @@ describe('ImagePreviewModal', () => {
 
       // The mouse moves back over the image with nothing held down.
       fireEvent.pointerMove(content, { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 160, clientY: 140 });
-      expect(translateOf(image)).toBe('0px, 0px');
+      expect(translateOf(image)).toBe('0px');
 
       // One finger now drags alone: it pans, it does not pinch-zoom.
       fireEvent.pointerDown(content, { pointerId: 2, pointerType: 'touch', clientX: 100, clientY: 100 });
       fireEvent.pointerMove(content, { pointerId: 2, pointerType: 'touch', clientX: 130, clientY: 100 });
 
       expect(scaleOf(image)).toBeCloseTo(1.25, 5);
-      expect(translateOf(image)).toBe('30px, 0px');
+      expect(translateOf(image)).toBe('30px');
     });
 
     it('still pans while the button is held', async () => {

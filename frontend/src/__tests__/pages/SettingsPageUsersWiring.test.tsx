@@ -226,6 +226,8 @@ describe('SettingsPage users & groups wiring', () => {
   it('delete group asks first, then DELETEs that group; cancel sends nothing', async () => {
     const user = userEvent.setup();
     await openUsersTab();
+    // Groups load in their own request, so a user on screen doesn't mean they are
+    await screen.findByText('Night shift');
 
     // System groups: edit only, no delete button
     expect(within(groupRow('Administrators')).getAllByRole('button')).toHaveLength(1);

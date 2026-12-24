@@ -568,7 +568,7 @@ it('uploads a logo, includes it in the URL, and removes it from the preview', as
   const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
   server.use(
     http.get('/api/v1/printers', () => HttpResponse.json(printers)),
-    http.get('/api/v1/settings/overlay-logo', () => saved ? new HttpResponse(new Blob(['png'], { type: 'image/png' })) : new HttpResponse(null, { status: 404 })),
+    http.get('/api/v1/settings/overlay-logo', () => saved ? new HttpResponse('png', { headers: { 'Content-Type': 'image/png' } }) : new HttpResponse(null, { status: 404 })),
     http.post('/api/v1/settings/overlay-logo', () => { saved = true; return HttpResponse.json({ status: 'ok' }); }),
     http.delete('/api/v1/settings/overlay-logo', () => { saved = false; return HttpResponse.json({ status: 'ok' }); }),
   );
