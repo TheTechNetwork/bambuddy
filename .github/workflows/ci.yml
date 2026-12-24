@@ -309,14 +309,25 @@ jobs:
     # The test suite runs on SQLite only. This builds PostgreSQL databases with
     # older releases' code, upgrades them and compares each with a fresh
     # install (see scripts/check_postgres_upgrade.py).
-    name: PostgreSQL Upgrade Check
+    name: PostgreSQL Upgrade Check (${{ matrix.version }})
     runs-on: ubuntu-latest
     if: needs.changes.outputs.backend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes, backend-lint]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The version the docker-compose example uses.
+          - version: 16
+            # renovate: datasource=docker depName=postgres
+            image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+          # The newest major, for people who run their own server.
+          - version: 19
+            # renovate: datasource=docker depName=postgres
+            image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     services:
       postgres:
-        # The version the docker-compose example and the wiki use.
-        image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+        image: ${{ matrix.image }}
         env:
           POSTGRES_PASSWORD: ci
         ports:

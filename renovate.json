@@ -26,6 +26,16 @@
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nPYTHON_VERSION = \"(?<currentValue>[^\"]+)\""
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "The PostgreSQL images in the CI upgrade check's matrix (.github/workflows/ci.yml), annotated with a '# renovate:' comment on the line above. Renovate's own workflow manager does not read matrix values.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/ci\\.yml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+image: [^:\\s]+:(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"
+      ]
     }
   ],
   "packageRules": [
@@ -111,6 +121,19 @@
         "overrides"
       ],
       "rangeStrategy": "bump"
+    },
+    {
+      "description": "PostgreSQL in CI: each matrix entry stays on its own major. 16 is what the docker-compose example uses; a major bump would silently stop testing it (#80). Change majors by hand.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "postgres"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
     }
   ]
 }

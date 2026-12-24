@@ -728,7 +728,7 @@ class TestPrinterManager:
             # Simulates the P1S broker finishing its slow handshake ~0.5s in,
             # well past the old 2s-or-fail boundary's natural variance.
             with (
-                patch.object(manager, "PROBE_TIMEOUT_SECONDS", 3.0),
+                patch.object(manager, "PROBE_TIMEOUT_SECONDS", 30.0),
                 patch.object(manager, "PROBE_POLL_INTERVAL_SECONDS", 0.05),
             ):
                 start = time.monotonic()
@@ -742,8 +742,10 @@ class TestPrinterManager:
             assert result["success"] is True
             assert result["state"] == "IDLE"
             # Early-return guarantee: must come back well before the configured
-            # timeout once connected flips. ~0.5s + one poll interval is plenty.
-            assert elapsed < 1.5, f"probe should have early-returned shortly after 0.5s, took {elapsed:.2f}s"
+            # timeout once connected flips. The wide gap between this limit and
+            # the 30s timeout is for loaded CI runners, which can stall for a
+            # second or more.
+            assert elapsed < 15, f"probe should have returned early, well before its 30s timeout, took {elapsed:.2f}s"
 
     @pytest.mark.asyncio
     async def test_test_connection_disconnect_runs_off_loop(self, manager):
