@@ -17,6 +17,8 @@ Tests updated to match: `backend/tests/unit/test_announcements_service.py`, `bac
 
 `renovate.json` extends the shared `github>unabandoned/renovate-config` preset: dependencies stay current, security fixes merge right away, GitHub Actions are pinned to digests. Audit on 2026-12-20: `npm audit` (frontend) and `pip-audit` (requirements.txt) report no known vulnerabilities.
 
+Markdown (folder READMEs, slicer instructions) is rendered with `markdown-to-jsx` instead of upstream's `react-markdown`, whose dependency tree has some 25 packages with no release for over a year. When a sync conflicts in `frontend/src/components/MarkdownContent.tsx`, keep the fork's renderer and take upstream's styling.
+
 ## Images
 
 `Dockerfile.fork` builds `ghcr.io/thetechnetwork/bambuddy`, following home-operations/containers: rootless as `nobody:nogroup` (65534), one config volume at `/config` (database, archives, logs), `catatonit` as init, one process, runs with a read-only root filesystem given a writable `/tmp`. No gosu/PUID entrypoint and no Tailscale CLI. Upstream's `Dockerfile` is untouched so syncs stay simple.
