@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
+import { create } from '@unabandoned/qrcode';
 import { X, AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
@@ -11,6 +11,21 @@ interface ApiKeyQRCodeModalProps {
   /** Base URL a client uses to reach Bambuddy. Defaults to the current origin. */
   baseUrl?: string;
   onClose: () => void;
+}
+
+function QRCodeSvg({ value }: { value: string }) {
+  const { modules } = create(value, { errorCorrectionLevel: 'L' });
+  let path = '';
+  for (let row = 0; row < modules.size; row++) {
+    for (let col = 0; col < modules.size; col++) {
+      if (modules.get(row, col)) path += `M${col} ${row}h1v1h-1z`;
+    }
+  }
+  return (
+    <svg width={256} height={256} viewBox={`0 0 ${modules.size} ${modules.size}`} shapeRendering="crispEdges" role="img">
+      <path d={path} fill="#000" />
+    </svg>
+  );
 }
 
 export function ApiKeyQRCodeModal({ apiKey, baseUrl, onClose }: ApiKeyQRCodeModalProps) {
@@ -54,7 +69,7 @@ export function ApiKeyQRCodeModal({ apiKey, baseUrl, onClose }: ApiKeyQRCodeModa
             {t('settings.apiKeyQrCaption')}
           </p>
           <div className="bg-white p-4 rounded-lg mb-4">
-            <QRCodeSVG value={payload} size={256} />
+            <QRCodeSvg value={payload} />
           </div>
           <div className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-400 mb-4">
             <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
