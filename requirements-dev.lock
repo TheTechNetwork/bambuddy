@@ -137,7 +137,7 @@ pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementati
     # via
     #   -c requirements.lock
     #   cffi
-pygments==2.21.0
+pygments==2.21.1
     # via
     #   -c requirements.lock
     #   pytest
@@ -171,7 +171,7 @@ pytest-timeout==2.4.0
     # via -r requirements-dev.txt
 pytest-xdist==3.9.0
     # via -r requirements-dev.txt
-python-discovery==1.9.15
+python-discovery==1.9.16
     # via virtualenv
 pyyaml==6.0.5
     # via
