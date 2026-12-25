@@ -5,23 +5,10 @@ import { bulkUpdateToast } from '../utils/queueBulkUpdate';
 import { useTranslation } from 'react-i18next';
 import { keepPreviousData, useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import {
-  DndContext,
-  DragOverlay,
-  closestCenter,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { DragDropProvider, DragOverlay, type DragEndEvent } from '@dnd-kit/react';
+import { useSortable } from '@dnd-kit/react/sortable';
+import { SortableKeyboardPlugin } from '@dnd-kit/dom/sortable';
+import { closestCenter } from '@dnd-kit/collision';
 import { queueItemDisplayName } from '../utils/queueItemName';
 import { queueItemThumbnailUrl } from '../utils/queueItemThumbnail';
 import {
@@ -665,6 +652,17 @@ function canDuplicate(item: PrintQueueItem): boolean {
   return !(item.cleanup_library_after_dispatch && !item.archive_id);
 }
 
+// What every queue row shares. Rows stay in place during a drag and the one
+// under it is highlighted: the default plugins move the DOM nodes themselves,
+// which a failed save would leave in the wrong order. Without them the index
+// has no effect.
+const queueRowSortable = {
+  index: 0,
+  collisionDetector: closestCenter,
+  plugins: [SortableKeyboardPlugin],
+};
+const dropTargetClass = 'ring-2 ring-bambu-green';
+
 function SortableQueueItem({
   item,
   position,
@@ -826,19 +824,7 @@ function SortableQueueItem({
     : plateLabelOf(platesData, item.plate_id, (index) => t('queue.plateNumber', { index }));
 
   const canReorder = hasPermission('queue:reorder');
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: item.id, disabled: item.status !== 'pending' || !canReorder });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
+  const { ref, handleRef, isDragging, isDropTarget } = useSortable({ ...queueRowSortable, id: item.id, disabled: item.status !== 'pending' || !canReorder });
 
   const isPrinting = item.status === 'printing';
   const isPending = item.status === 'pending';
@@ -871,8 +857,7 @@ function SortableQueueItem({
 
   return (
     <div
-      ref={setNodeRef}
-      style={style}
+      ref={ref}
       className={`
         group relative bg-bambu-dark-secondary rounded-xl border transition-all duration-200
         border-l-[3px] ${
@@ -883,6 +868,7 @@ function SortableQueueItem({
           'border-l-gray-500'
         }
         ${isDragging ? 'opacity-50 scale-[1.02] shadow-xl z-50' : ''}
+        ${isDropTarget && !isDragging ? dropTargetClass : ''}
         ${isPrinting ? 'border-blue-500/30 bg-gradient-to-r from-blue-500/5 to-transparent' : ''}
         ${isSelected && isMobileSelectable ? 'sm:border-bambu-dark-tertiary border-bambu-green/40' : ''}
         ${!isSelected && !isPrinting ? 'border-bambu-dark-tertiary hover:border-bambu-dark-tertiary/80' : ''}
@@ -951,8 +937,7 @@ function SortableQueueItem({
         {/* Drag handle or position number - hidden on mobile */}
         {isPending ? (
           <div
-            {...attributes}
-            {...listeners}
+            ref={handleRef}
             className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg bg-bambu-dark cursor-grab active:cursor-grabbing hover:bg-bambu-dark-tertiary transition-colors touch-none shrink-0"
           >
             <GripVertical className="w-4 h-4 text-bambu-gray" />
@@ -1533,19 +1518,7 @@ function SortableBatchRow({
   // narrow up-front so the hook below can reference batchId unconditionally.
   const batchRow = row as Extract<QueueRow, { kind: 'batch' }>;
   const canReorder = hasPermission('queue:reorder');
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: `batch-${batchRow.batchId}`, disabled: !canReorder });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
+  const { ref, handleRef, isDragging, isDropTarget } = useSortable({ ...queueRowSortable, id: `batch-${batchRow.batchId}`, disabled: !canReorder });
 
   const agg = aggregateForRows([batchRow]);
   const allChildIds = batchRow.items.map((i) => i.id);
@@ -1562,10 +1535,9 @@ function SortableBatchRow({
 
   return (
     <div
-      ref={setNodeRef}
-      style={style}
+      ref={ref}
       className={`bg-bambu-dark-secondary rounded-xl border border-l-[3px] border-l-cyan-400 border-bambu-dark-tertiary overflow-hidden ${
-        isDragging ? 'opacity-50 scale-[1.01] shadow-xl z-50' : ''
+        isDragging ? 'opacity-50 scale-[1.01] shadow-xl z-50' : isDropTarget ? dropTargetClass : ''
       }`}
     >
       {/* Parent header */}
@@ -1618,8 +1590,7 @@ function SortableBatchRow({
         </button>
         {canReorder && (
           <div
-            {...attributes}
-            {...listeners}
+            ref={handleRef}
             className="hidden sm:flex items-center justify-center w-8 h-8 rounded-lg bg-bambu-dark cursor-grab active:cursor-grabbing hover:bg-bambu-dark-tertiary transition-colors touch-none shrink-0"
             title={t('queue.batch.dragGroup', { defaultValue: 'Drag group' })}
           >
@@ -2050,9 +2021,6 @@ export function QueuePage() {
       return {};
     }
   });
-  // Multi-drag bookkeeping for DragOverlay. Numeric for single items, string
-  // `batch-<id>` when a whole group is being dragged.
-  const [activeDragId, setActiveDragId] = useState<number | string | null>(null);
   // "Group as batch" modal.
   const [groupBatchModal, setGroupBatchModal] = useState(false);
   // Ungroup confirm.
@@ -2093,11 +2061,6 @@ export function QueuePage() {
   useEffect(() => {
     localStorage.setItem('queue.batchCollapsed', JSON.stringify(batchCollapsed));
   }, [batchCollapsed]);
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
 
   const { data: settings } = useUiSettings();
 
@@ -2614,11 +2577,6 @@ export function QueuePage() {
     return pendingItems.reduce((acc, item) => acc + (item.filament_used_grams || 0), 0);
   }, [pendingItems]);
 
-  const handleDragStart = (event: DragStartEvent) => {
-    const id = event.active.id;
-    setActiveDragId(typeof id === 'number' || typeof id === 'string' ? id : null);
-  };
-
   // The new order of the rows on screen, as positions. A filter (printer,
   // location, label #3847) hides other pending jobs: the visible ones then
   // swap among the positions they already hold, so the hidden jobs keep
@@ -2629,10 +2587,8 @@ export function QueuePage() {
     return reordered.map((item, index) => ({ id: item.id, position: slots ? slots[index] : index + 1 }));
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    setActiveDragId(null);
-    if (!over || active.id === over.id) return;
+  const handleDragEnd = ({ canceled, operation: { source: active, target: over } }: DragEndEvent) => {
+    if (canceled || !active || !over || active.id === over.id) return;
 
     // Resolve dragged source → movingIds (preserving order from pendingItems).
     //   - `batch-<id>`: every child of that batch, in their current order
@@ -2686,6 +2642,25 @@ export function QueuePage() {
     ];
 
     reorderMutation.mutate(positionsFor(reordered));
+  };
+
+  // What the ghost under the pointer says: the group, the number of selected
+  // rows moving together, or the one job.
+  const dragLabel = (id: number | string): string | null => {
+    if (typeof id === 'string') {
+      const siblings = pendingItems.filter((i) => `batch-${i.batch_id}` === id);
+      if (siblings.length === 0) return null;
+      return t('queue.dragGhost.batch', {
+        defaultValue: '{{name}} ({{count}} copies)',
+        name: siblings[0].batch_name || t('queue.batch.defaultName'),
+        count: siblings.length,
+      });
+    }
+    if (selectedItems.includes(id) && selectedItems.length > 1) {
+      return t('queue.dragGhost.multiCount', { count: selectedItems.length });
+    }
+    const item = pendingItems.find((i) => i.id === id);
+    return item ? queueItemDisplayName(item, (n) => t('common.plusNMore', { count: n })) : null;
   };
 
   // Group pending items by batch_id. Items with batch_id null render as
@@ -2772,30 +2747,6 @@ export function QueuePage() {
         : undefined;
     return { onMoveUp, onMoveDown };
   };
-
-  // SortableContext ID list.
-  // - Standalone pending items: their numeric id.
-  // - Batch parents: the synthetic `batch-<id>` string, always present so the
-  //   group itself is draggable and acts as a drop target whether collapsed
-  //   or expanded.
-  // - Expanded batch children: their numeric id, so within-batch reorder
-  //   keeps working. Collapsed children are detached from the DOM and
-  //   intentionally omitted to keep dnd-kit's collision resolver clean.
-  const sortableIds = useMemo<(number | string)[]>(() => {
-    const ids: (number | string)[] = [];
-    for (const row of groupedRows) {
-      if (row.kind === 'item') {
-        ids.push(row.item.id);
-      } else {
-        ids.push(`batch-${row.batchId}`);
-        const collapsed = batchCollapsed[row.batchId] ?? true;
-        if (!collapsed) {
-          for (const child of row.items) ids.push(child.id);
-        }
-      }
-    }
-    return ids;
-  }, [groupedRows, batchCollapsed]);
 
   // Items already in a batch can't be grouped; "Group as batch" only shows
   // when 2+ ungrouped items are selected.
@@ -3413,125 +3364,90 @@ export function QueuePage() {
                 )}
               </div>
 
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                onDragStart={handleDragStart}
-                onDragEnd={handleDragEnd}
-              >
-                <SortableContext
-                  items={sortableIds}
-                  strategy={verticalListSortingStrategy}
-                >
-                  {activeLayout === 'position' ? (
-                    <div className="space-y-2 sm:space-y-3">
-                      {groupedRows.map((row, idx) => (
-                        <QueueRowRender
-                          key={row.kind === 'item' ? `item-${row.item.id}` : `batch-${row.batchId}`}
-                          row={row}
-                          collapsed={row.kind === 'batch' ? (batchCollapsed[row.batchId] ?? true) : false}
-                          onToggleBatch={row.kind === 'batch' ? () => toggleBatchCollapsed(row.batchId) : undefined}
-                          onUngroup={row.kind === 'batch' ? () => setUngroupBatchId(row.batchId) : undefined}
-                          setEditItem={setEditItem}
-                          setConfirmAction={setConfirmAction}
-                          startMutation={startMutation}
-                          selectedItems={selectedItems}
-                          handleToggleSelect={handleToggleSelect}
-                          timeFormat={timeFormat}
-                          hasPermission={hasPermission}
-                          canModify={canModify}
-                          t={t}
-                          etaEligibleIds={etaEligibleIds}
-                          etaNow={etaNow}
-                          aggregateForRows={aggregateForRows}
-                          {...rowMovers(groupedRows, idx)}
-                          onMoveBlock={canReorderManually ? moveBlockRelativeTo : undefined}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {printerBuckets.map((bucket) => {
-                        const agg = aggregateForRows(bucket.rows);
-                        return (
-                          <div key={bucket.key}>
-                            <div className="flex items-center gap-3 px-3 py-2 bg-bambu-dark-secondary border border-bambu-dark-tertiary rounded-t-lg">
-                              <Printer className={`w-4 h-4 ${bucket.isUnassigned ? 'text-orange-600 dark:text-orange-400' : bucket.targetModel ? 'text-blue-600 dark:text-blue-400' : 'text-bambu-green'}`} />
-                              <span className="font-semibold text-white text-sm">{bucket.label}</span>
-                              <span className="text-xs text-bambu-gray flex flex-wrap gap-x-3">
-                                <span>{t('queue.itemCount', { count: agg.count })}</span>
-                                {agg.time > 0 && <span>{formatDuration(agg.time)}</span>}
-                                {agg.weight > 0 && <span>{formatWeight(agg.weight)}</span>}
-                              </span>
-                            </div>
-                            <div className="bg-bambu-dark/40 border border-t-0 border-bambu-dark-tertiary rounded-b-lg p-2 space-y-2">
-                              {bucket.rows.map((row, idx) => (
-                                <QueueRowRender
-                                  key={row.kind === 'item' ? `item-${row.item.id}` : `batch-${row.batchId}`}
-                                  row={row}
-                                  collapsed={row.kind === 'batch' ? (batchCollapsed[row.batchId] ?? true) : false}
-                                  onToggleBatch={row.kind === 'batch' ? () => toggleBatchCollapsed(row.batchId) : undefined}
-                                  onUngroup={row.kind === 'batch' ? () => setUngroupBatchId(row.batchId) : undefined}
-                                  setEditItem={setEditItem}
-                                  setConfirmAction={setConfirmAction}
-                                  startMutation={startMutation}
-                                  selectedItems={selectedItems}
-                                  handleToggleSelect={handleToggleSelect}
-                                  timeFormat={timeFormat}
-                                  hasPermission={hasPermission}
-                                  canModify={canModify}
-                                  t={t}
-                                  etaEligibleIds={etaEligibleIds}
-                                  etaNow={etaNow}
-                                  aggregateForRows={aggregateForRows}
-                                  {...rowMovers(bucket.rows, idx)}
-                                  onMoveBlock={canReorderManually ? moveBlockRelativeTo : undefined}
-                                />
-                              ))}
-                            </div>
+              <DragDropProvider onDragEnd={handleDragEnd}>
+                {activeLayout === 'position' ? (
+                  <div className="space-y-2 sm:space-y-3">
+                    {groupedRows.map((row, idx) => (
+                      <QueueRowRender
+                        key={row.kind === 'item' ? `item-${row.item.id}` : `batch-${row.batchId}`}
+                        row={row}
+                        collapsed={row.kind === 'batch' ? (batchCollapsed[row.batchId] ?? true) : false}
+                        onToggleBatch={row.kind === 'batch' ? () => toggleBatchCollapsed(row.batchId) : undefined}
+                        onUngroup={row.kind === 'batch' ? () => setUngroupBatchId(row.batchId) : undefined}
+                        setEditItem={setEditItem}
+                        setConfirmAction={setConfirmAction}
+                        startMutation={startMutation}
+                        selectedItems={selectedItems}
+                        handleToggleSelect={handleToggleSelect}
+                        timeFormat={timeFormat}
+                        hasPermission={hasPermission}
+                        canModify={canModify}
+                        t={t}
+                        etaEligibleIds={etaEligibleIds}
+                        etaNow={etaNow}
+                        aggregateForRows={aggregateForRows}
+                        {...rowMovers(groupedRows, idx)}
+                        onMoveBlock={canReorderManually ? moveBlockRelativeTo : undefined}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {printerBuckets.map((bucket) => {
+                      const agg = aggregateForRows(bucket.rows);
+                      return (
+                        <div key={bucket.key}>
+                          <div className="flex items-center gap-3 px-3 py-2 bg-bambu-dark-secondary border border-bambu-dark-tertiary rounded-t-lg">
+                            <Printer className={`w-4 h-4 ${bucket.isUnassigned ? 'text-orange-600 dark:text-orange-400' : bucket.targetModel ? 'text-blue-600 dark:text-blue-400' : 'text-bambu-green'}`} />
+                            <span className="font-semibold text-white text-sm">{bucket.label}</span>
+                            <span className="text-xs text-bambu-gray flex flex-wrap gap-x-3">
+                              <span>{t('queue.itemCount', { count: agg.count })}</span>
+                              {agg.time > 0 && <span>{formatDuration(agg.time)}</span>}
+                              {agg.weight > 0 && <span>{formatWeight(agg.weight)}</span>}
+                            </span>
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </SortableContext>
+                          <div className="bg-bambu-dark/40 border border-t-0 border-bambu-dark-tertiary rounded-b-lg p-2 space-y-2">
+                            {bucket.rows.map((row, idx) => (
+                              <QueueRowRender
+                                key={row.kind === 'item' ? `item-${row.item.id}` : `batch-${row.batchId}`}
+                                row={row}
+                                collapsed={row.kind === 'batch' ? (batchCollapsed[row.batchId] ?? true) : false}
+                                onToggleBatch={row.kind === 'batch' ? () => toggleBatchCollapsed(row.batchId) : undefined}
+                                onUngroup={row.kind === 'batch' ? () => setUngroupBatchId(row.batchId) : undefined}
+                                setEditItem={setEditItem}
+                                setConfirmAction={setConfirmAction}
+                                startMutation={startMutation}
+                                selectedItems={selectedItems}
+                                handleToggleSelect={handleToggleSelect}
+                                timeFormat={timeFormat}
+                                hasPermission={hasPermission}
+                                canModify={canModify}
+                                t={t}
+                                etaEligibleIds={etaEligibleIds}
+                                etaNow={etaNow}
+                                aggregateForRows={aggregateForRows}
+                                {...rowMovers(bucket.rows, idx)}
+                                onMoveBlock={canReorderManually ? moveBlockRelativeTo : undefined}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 <DragOverlay>
-                  {(() => {
-                    if (activeDragId === null) return null;
-                    // Batch drag — show the group ghost with copy count.
-                    if (typeof activeDragId === 'string' && activeDragId.startsWith('batch-')) {
-                      const batchId = Number(activeDragId.slice('batch-'.length));
-                      const siblings = pendingItems.filter((i) => i.batch_id === batchId);
-                      if (siblings.length === 0) return null;
-                      const name = siblings[0].batch_name || t('queue.batch.defaultName');
-                      return (
-                        <div className="flex items-center gap-3 px-3 py-2 bg-bambu-dark-secondary border-2 border-cyan-400 rounded-lg shadow-2xl">
-                          <Package className="w-4 h-4 text-cyan-700 dark:text-cyan-300" />
-                          <span className="text-sm text-white font-medium">
-                            {t('queue.dragGhost.batch', {
-                              defaultValue: '{{name}} ({{count}} copies)',
-                              name,
-                              count: siblings.length,
-                            })}
-                          </span>
-                        </div>
-                      );
-                    }
-                    // Multi-row drag — show the N-item ghost.
-                    if (typeof activeDragId === 'number' && selectedItems.includes(activeDragId) && selectedItems.length > 1) {
-                      return (
-                        <div className="flex items-center gap-3 px-3 py-2 bg-bambu-dark-secondary border-2 border-cyan-400 rounded-lg shadow-2xl">
-                          <Package className="w-4 h-4 text-cyan-700 dark:text-cyan-300" />
-                          <span className="text-sm text-white font-medium">
-                            {t('queue.dragGhost.multiCount', { count: selectedItems.length })}
-                          </span>
-                        </div>
-                      );
-                    }
-                    return null;
-                  })()}
+                  {({ id }) => {
+                    const label = dragLabel(id);
+                    return label && (
+                      <div className="flex items-center gap-3 px-3 py-2 bg-bambu-dark-secondary border-2 border-cyan-400 rounded-lg shadow-2xl">
+                        <Package className="w-4 h-4 text-cyan-700 dark:text-cyan-300" />
+                        <span className="text-sm text-white font-medium truncate">{label}</span>
+                      </div>
+                    );
+                  }}
                 </DragOverlay>
-              </DndContext>
+              </DragDropProvider>
             </div>
           )}
         </div>
