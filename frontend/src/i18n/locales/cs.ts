@@ -9555,6 +9555,7 @@ export default {
     mlUrlHint: 'Základní URL vašeho vlastního hostovaného kontejneru Obico ml_api (např. http://192.168.1.10:3333).',
     bambuddyInternalUrl: 'Interní URL Bambuddy (volitelné)',
     bambuddyInternalUrlHint: 'Adresa Bambuddy dostupná z ML API, například název služby Dockeru nebo IP v LAN. Ponechte prázdné pro použití externí URL. Ostatní integrace dál používají externí URL.',
+    mlAllowedHostsHint: 'Nastavte tuto proměnnou prostředí ve svém kontejneru Obico ml_api a restartujte jej, aby mohl stahovat snímky z Bambuddy. Pokud už obsahuje jiné hostitele, přidejte tento za čárku.',
     bambuddyInternalUrlInvalid: 'Musí začínat http:// nebo https:// (například http://bambuddy:8000). Dokud tomu tak nebude, neuloží se.',
     mlToken: 'Token ML API (volitelné)',
     mlTokenPlaceholder: 'Ponechte prázdné, pokud server běží bez ML_API_TOKEN',
