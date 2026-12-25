@@ -112,12 +112,10 @@ describe('FolderReadmePanel', () => {
   });
 
   /**
-   * The panel renders GFM through `remarkGfmNoAutolink` rather than
-   * `remark-gfm`, because `remark-gfm` reaches a regex lookbehind that iOS
-   * 16.0-16.3 cannot parse and that blanked the entire app (#2971). These pin
-   * the two halves of that trade: every GFM feature a README uses still works,
-   * and the one feature we gave up stays given up on purpose rather than
-   * creeping back in with a future dependency bump.
+   * `remark-gfm` reached a regex lookbehind that iOS 16.0-16.3 cannot parse
+   * and that blanked the entire app (#2971), so bare URLs stopped becoming
+   * links. These pin that: every GFM feature a README uses still works, and
+   * the one feature we gave up doesn't creep back in with a dependency bump.
    */
   describe('GFM support without autolink literals (#2971)', () => {
     const withReadme = (content: string) =>
@@ -159,6 +157,7 @@ describe('FolderReadmePanel', () => {
         expect(container.querySelector('a[href="#user-content-fn-1"]')).toBeInTheDocument();
       });
       expect(screen.getByText(/Tree, 0.4mm./)).toBeInTheDocument();
+      expect(container.querySelector('#user-content-fn-1')).toHaveTextContent('Tree, 0.4mm.');
     });
 
     it('keeps core-markdown links working', async () => {
@@ -184,6 +183,44 @@ describe('FolderReadmePanel', () => {
       const { container } = render(<FolderReadmePanel folderId={17} />);
       expect(await screen.findByText(/Questions to/)).toBeInTheDocument();
       expect(container.querySelector('a')).toBeNull();
+    });
+  });
+
+  describe('content a README should not control', () => {
+    const renderReadme = async (content: string) => {
+      server.use(
+        http.get('/api/v1/library/folders/:id/readme', () =>
+          HttpResponse.json({ filename: 'README.md', content: `${content}\n\nend`, truncated: false }),
+        ),
+      );
+      const { container } = render(<FolderReadmePanel folderId={18} />);
+      await screen.findByText('end');
+      return container;
+    };
+
+    it.each([
+      'javascript:alert(1)',
+      'JaVaScRiPt:alert(1)',
+      'java&#115;cript:alert(1)',
+      'data:text/html,hi',
+      'file:///etc/passwd',
+      'customapp:open',
+    ])('drops the address of a link to %s', async (url) => {
+      const container = await renderReadme(`[a](${url}) [b][ref] ![c](${url})\n\n[ref]: ${url}`);
+      for (const text of ['a', 'b']) expect(screen.getByText(text)).not.toHaveAttribute('href');
+      expect(container.querySelector('img[alt="c"]')).not.toHaveAttribute('src');
+    });
+
+    it('shows raw HTML as text', async () => {
+      const container = await renderReadme('<b onclick="x()">bold</b> <img src=x onerror=alert(1)>\n\n<iframe src="https://example.com"></iframe>');
+      expect(container.querySelector('b, img, iframe')).toBeNull();
+      expect(screen.getByText(/<b onclick="x\(\)">bold<\/b>/)).toBeInTheDocument();
+    });
+
+    it('gives headings no id, which could repeat one of the app\'s own', async () => {
+      const container = await renderReadme('# root\n\n#### root');
+      expect(screen.getAllByRole('heading', { name: 'root' })).toHaveLength(2);
+      expect(container.querySelector('#root')).toBeNull();
     });
   });
 });
