@@ -7,6 +7,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '../utils';
+import { api } from '../../api/client';
 import { ObicoSettings } from '../../components/ObicoSettings';
 
 vi.mock('../../api/client', () => ({
@@ -19,6 +20,7 @@ vi.mock('../../api/client', () => ({
       per_printer: {},
       thresholds: { low: 0.38, high: 0.78, pause: 1.4 },
       history: [],
+      ml_allowed_host: 'bambuddy:8000',
     }),
   },
 }));
@@ -29,5 +31,24 @@ describe('ObicoSettings status panel', () => {
 
     expect(await screen.findByText('0.38 / 0.78')).toBeInTheDocument();
     expect(screen.getByText('1.40')).toBeInTheDocument();
+  });
+});
+
+describe('ObicoSettings allowed hosts', () => {
+  it('shows the ML_API_ALLOWED_HOSTS line for the address in use', async () => {
+    render(<ObicoSettings />);
+
+    expect(await screen.findByText('ML_API_ALLOWED_HOSTS=bambuddy:8000')).toBeInTheDocument();
+  });
+
+  it('shows no line without an address', async () => {
+    vi.mocked(api.getObicoStatus).mockResolvedValueOnce({
+      ...(await api.getObicoStatus()),
+      ml_allowed_host: null,
+    });
+    render(<ObicoSettings />);
+
+    expect(await screen.findByText('0.38 / 0.78')).toBeInTheDocument();
+    expect(screen.queryByText(/ML_API_ALLOWED_HOSTS=/)).not.toBeInTheDocument();
   });
 });

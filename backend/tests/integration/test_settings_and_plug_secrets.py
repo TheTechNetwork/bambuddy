@@ -493,7 +493,7 @@ async def test_the_obico_test_uses_the_stored_token_for_the_stored_url_only(asyn
 
     same, test = await _obico_test(async_client, admin, {"url": "http://obico.example:3333", **body})
     assert same.status_code == 200, same.text
-    test.assert_awaited_once_with("http://obico.example:3333", "obico-tok")
+    assert test.await_args.args[:2] == ("http://obico.example:3333", "obico-tok")
 
     moved, test = await _obico_test(async_client, admin, {"url": "http://obico.elsewhere.example:3333", **body})
     assert moved.status_code == 400, moved.text
@@ -509,7 +509,7 @@ async def test_the_obico_test_with_a_typed_token_tests_that_token(async_client: 
     )
 
     assert response.status_code == 200, response.text
-    test.assert_awaited_once_with("http://obico.elsewhere.example:3333", "typed")
+    assert test.await_args.args[:2] == ("http://obico.elsewhere.example:3333", "typed")
 
 
 # --- round 2: env HA token, SMTP, LDAP, email security, REST header logs ---

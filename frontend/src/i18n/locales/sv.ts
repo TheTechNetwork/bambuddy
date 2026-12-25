@@ -9469,6 +9469,7 @@ errors: {
     mlUrlHint: 'Bas-URL för din självhostade Obico ml_api-container (t.ex. http://192.168.1.10:3333).',
     bambuddyInternalUrl: 'Intern URL för Bambuddy (valfritt)',
     bambuddyInternalUrlHint: 'Bambuddy-adress som ML-API:et kan nå, till exempel ett Docker-tjänstnamn eller en LAN-IP. Lämna tomt för att använda extern URL. Andra integrationer fortsätter att använda extern URL.',
+    mlAllowedHostsHint: 'Ange den här miljövariabeln för din Obico ml_api-container och starta om den, så att den får hämta ögonblicksbilder från Bambuddy. Om andra värdar redan finns där lägger du till den här efter ett kommatecken.',
     bambuddyInternalUrlInvalid: 'Måste börja med http:// eller https:// (till exempel http://bambuddy:8000). Sparas inte förrän dess.',
     mlToken: 'ML-API-token (valfritt)',
     mlTokenPlaceholder: 'Lämna tomt om servern körs utan ML_API_TOKEN',

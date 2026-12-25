@@ -9440,6 +9440,7 @@ export default {
     mlUrlHint: 'Bazowy URL twojego samodzielnie hostowanego kontenera Obico ml_api (np. http://192.168.1.10:3333).',
     bambuddyInternalUrl: 'Wewnętrzny URL Bambuddy (opcjonalnie)',
     bambuddyInternalUrlHint: 'Adres Bambuddy osiągalny z ML API, np. nazwa usługi Dockera lub adres IP w LAN. Pozostaw puste, aby użyć zewnętrznego URL. Inne integracje nadal używają zewnętrznego URL.',
+    mlAllowedHostsHint: 'Ustaw tę zmienną środowiskową w swoim kontenerze Obico ml_api i uruchom go ponownie, aby mógł pobierać zdjęcia z Bambuddy. Jeśli są tam już inne hosty, dodaj ten po przecinku.',
     bambuddyInternalUrlInvalid: 'Musi zaczynać się od http:// lub https:// (na przykład http://bambuddy:8000). Nie zostanie zapisany, dopóki tak nie będzie.',
     mlToken: 'Token ML API (opcjonalnie)',
     mlTokenPlaceholder: 'Pozostaw puste, jeśli serwer działa bez ML_API_TOKEN',

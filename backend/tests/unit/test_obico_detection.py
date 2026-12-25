@@ -9,6 +9,7 @@ from backend.app.services.obico_detection import (
     FRAME_CACHE_TTL,
     ObicoDetectionService,
     _frame_cache,
+    allowed_hosts_entry,
     pop_frame,
     stash_frame,
 )
@@ -329,6 +330,78 @@ class TestTestConnectionTokenProbe:
         assert result["ok"] is False
         assert result["auth_ok"] is None
         assert result["error"]
+
+
+class TestAllowedHosts:
+    """Our obico-ml-api image fetches snapshots only from ML_API_ALLOWED_HOSTS."""
+
+    REFUSED = '{"detections":[],"message":"Image host not allowed. Add it to ML_API_ALLOWED_HOSTS"}'
+
+    @pytest.mark.parametrize(
+        ("url", "entry"),
+        [
+            ("http://bambuddy:8000", "bambuddy:8000"),
+            ("http://Bambuddy:8000/", "bambuddy:8000"),
+            ("http://192.168.1.5", "192.168.1.5:80"),
+            ("https://prints.example.com/sub", "prints.example.com:443"),
+            ("http://user:pw@bambuddy:8000", "bambuddy:8000"),
+            ("http://[fd00::1]:8000", "[fd00::1]:8000"),
+            ("", None),
+            (None, None),
+            ("bambuddy:8000", None),
+            ("http://bambuddy:port", None),
+        ],
+    )
+    def test_entry_for_an_address(self, url, entry):
+        assert allowed_hosts_entry(url) == entry
+
+    @staticmethod
+    async def _test_connection(last_response, snapshot_base_url="http://bambuddy:8000"):
+        client = TestTestConnectionTokenProbe._client(
+            [MagicMock(status_code=200, text="ok"), MagicMock(status_code=422), last_response]
+        )
+        with patch("backend.app.services.obico_detection.httpx.AsyncClient", return_value=client):
+            result = await ObicoDetectionService().test_connection("http://obico:3333", "", snapshot_base_url)
+        return result, client
+
+    @pytest.mark.asyncio
+    async def test_connection_test_names_the_missing_entry(self):
+        result, client = await self._test_connection(MagicMock(status_code=403, text=self.REFUSED))
+
+        assert result["ok"] is False
+        assert "bambuddy:8000 to ML_API_ALLOWED_HOSTS" in result["error"]
+        assert client.get.await_args.kwargs["params"]["img"].startswith("http://bambuddy:8000/")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            MagicMock(status_code=400, text="The image host did not answer with an image"),
+            MagicMock(status_code=403, text="a proxy's own page"),
+            RuntimeError("read timeout"),
+        ],
+    )
+    async def test_connection_test_passes_unless_the_host_is_refused(self, answer):
+        result, _ = await self._test_connection(answer)
+        assert result["ok"] is True
+
+    @pytest.mark.asyncio
+    async def test_connection_test_skips_the_check_without_an_address(self):
+        result, client = await self._test_connection(None, snapshot_base_url="")
+        assert result["ok"] is True
+        assert client.get.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_detection_reports_the_entry_to_add(self):
+        svc = ObicoDetectionService()
+        client = TestNoVerdictIsNotSafe._client(return_value=MagicMock(status_code=403, text=self.REFUSED))
+        with (
+            patch("backend.app.services.obico_detection.httpx.AsyncClient", return_value=client),
+            patch.object(svc, "_capture_frame", new=AsyncMock(return_value=FAKE_JPEG)),
+        ):
+            await svc._check_printer(1, TestNoVerdictIsNotSafe._status(), TestNoVerdictIsNotSafe.SETTINGS)
+
+        assert "bambuddy:8000 to ML_API_ALLOWED_HOSTS" in svc.get_per_printer()[1]["error"]
 
 
 class TestPollOneStateLifecycle:

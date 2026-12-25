@@ -8830,6 +8830,7 @@ export default {
     mlUrlHint: '자체 호스팅 Obico ml_api 컨테이너의 기본 URL (예: http://192.168.1.10:3333).',
     bambuddyInternalUrl: 'Bambuddy 내부 URL (선택 사항)',
     bambuddyInternalUrlHint: 'Docker 서비스 이름이나 LAN IP 등 ML API에서 접근할 수 있는 Bambuddy 주소입니다. 비워 두면 외부 URL을 사용합니다. 다른 연동은 계속 외부 URL을 사용합니다.',
+    mlAllowedHostsHint: 'Obico ml_api 컨테이너에 이 환경 변수를 설정하고 다시 시작하면 Bambuddy에서 스냅샷을 가져올 수 있습니다. 이미 다른 호스트가 있으면 쉼표 뒤에 추가하세요.',
     bambuddyInternalUrlInvalid: 'http:// 또는 https://로 시작해야 합니다(예: http://bambuddy:8000). 그 전까지는 저장되지 않습니다.',
     mlToken: 'ML API 토큰 (선택 사항)',
     mlTokenPlaceholder: '서버가 ML_API_TOKEN 없이 실행 중이면 비워 두세요',
