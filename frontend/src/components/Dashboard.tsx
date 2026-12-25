@@ -1,21 +1,6 @@
 import { useState, useEffect, type ReactNode } from 'react';
-import {
-  DndContext,
-  closestCenter,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from '@dnd-kit/core';
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  rectSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { DragDropProvider, type DragEndEvent } from '@dnd-kit/react';
+import { isSortable, useSortable } from '@dnd-kit/react/sortable';
 import { GripVertical, Eye, EyeOff, RotateCcw, Maximize2, Minimize2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
@@ -52,6 +37,7 @@ interface LayoutState {
 
 function SortableWidget({
   id,
+  index,
   title,
   component,
   isHidden,
@@ -61,6 +47,7 @@ function SortableWidget({
   onToggleSize,
 }: {
   id: string;
+  index: number;
   title: string;
   component: ReactNode | ((size: 1 | 2 | 4) => ReactNode);
   isHidden: boolean;
@@ -70,28 +57,15 @@ function SortableWidget({
   onToggleSize: () => void;
 }) {
   const { t } = useTranslation();
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : 1,
-  };
+  const { ref, handleRef, isDragging } = useSortable({ id, index });
 
   if (isHidden) return null;
 
   return (
     <div
-      ref={setNodeRef}
+      ref={ref}
       style={{
-        ...style,
+        opacity: isDragging ? 0.5 : 1,
         gridColumn: `span ${columnSpan}`,
       }}
       className={`bg-bambu-dark-secondary rounded-xl border border-bambu-dark-tertiary overflow-hidden ${
@@ -102,8 +76,7 @@ function SortableWidget({
       <div className="flex items-center justify-between px-4 py-3 border-b border-bambu-dark-tertiary bg-bambu-dark/30">
         <div className="flex items-center gap-2">
           <button
-            {...attributes}
-            {...listeners}
+            ref={handleRef}
             className="cursor-grab active:cursor-grabbing p-1 hover:bg-bambu-dark-tertiary rounded transition-colors"
             title={t('dashboard.dragToReorder')}
           >
@@ -233,30 +206,18 @@ export function Dashboard({ widgets, storageKey, columns = 4, stackBelow, hideCo
     }
   }, [widgets, layout.order]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
-  );
+  const handleDragEnd = ({ canceled, operation: { source } }: DragEndEvent) => {
+    if (canceled || !isSortable(source) || source.initialIndex === source.index) return;
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-
-    if (over && active.id !== over.id) {
-      setLayout((prev) => {
-        const oldIndex = prev.order.indexOf(active.id as string);
-        const newIndex = prev.order.indexOf(over.id as string);
-        return {
-          ...prev,
-          order: arrayMove(prev.order, oldIndex, newIndex),
-        };
-      });
-    }
+    // The indexes count visible widgets only; the order also holds hidden ones.
+    const activeId = String(source.id);
+    const overId = visibleWidgets[source.index].id;
+    setLayout((prev) => {
+      const newIndex = prev.order.indexOf(overId);
+      const order = prev.order.filter((id) => id !== activeId);
+      order.splice(newIndex, 0, activeId);
+      return { ...prev, order };
+    });
   };
 
   const toggleVisibility = (id: string) => {
@@ -354,38 +315,33 @@ export function Dashboard({ widgets, storageKey, columns = 4, stackBelow, hideCo
       )}
 
       {/* Draggable Widgets Grid */}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={handleDragEnd}
-      >
-        <SortableContext items={visibleWidgets.map((w) => w.id)} strategy={rectSortingStrategy}>
-          <div
-            className="grid gap-6"
-            style={{
-              gridTemplateColumns: `repeat(${effectiveColumns}, minmax(0, 1fr))`,
-            }}
-          >
-            {visibleWidgets.map((widget) => {
-              const size = layout.sizes[widget.id] || 2;
-              const columnSpan = Math.min(size, effectiveColumns);
-              return (
-                <SortableWidget
-                  key={widget.id}
-                  id={widget.id}
-                  title={widget.title}
-                  component={widget.component}
-                  isHidden={layout.hidden.includes(widget.id)}
-                  size={size}
-                  columnSpan={columnSpan}
-                  onToggleVisibility={() => toggleVisibility(widget.id)}
-                  onToggleSize={() => toggleSize(widget.id)}
-                />
-              );
-            })}
-          </div>
-        </SortableContext>
-      </DndContext>
+      <DragDropProvider onDragEnd={handleDragEnd}>
+        <div
+          className="grid gap-6"
+          style={{
+            gridTemplateColumns: `repeat(${effectiveColumns}, minmax(0, 1fr))`,
+          }}
+        >
+          {visibleWidgets.map((widget, index) => {
+            const size = layout.sizes[widget.id] || 2;
+            const columnSpan = Math.min(size, effectiveColumns);
+            return (
+              <SortableWidget
+                key={widget.id}
+                id={widget.id}
+                index={index}
+                title={widget.title}
+                component={widget.component}
+                isHidden={layout.hidden.includes(widget.id)}
+                size={size}
+                columnSpan={columnSpan}
+                onToggleVisibility={() => toggleVisibility(widget.id)}
+                onToggleSize={() => toggleSize(widget.id)}
+              />
+            );
+          })}
+        </div>
+      </DragDropProvider>
 
       {visibleWidgets.length === 0 && (
         <div className="text-center py-12 text-bambu-gray">

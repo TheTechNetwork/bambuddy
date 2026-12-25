@@ -15,7 +15,11 @@ Tests updated to match: `backend/tests/unit/test_announcements_service.py`, `bac
 
 ## Dependencies
 
+Drag and drop (print queue, statistics dashboard) uses `@dnd-kit/react`, the maintained successor of upstream's `@dnd-kit/core` and `@dnd-kit/sortable`, which have had no release since December 2024. When a sync conflicts in `QueuePage.tsx` or `Dashboard.tsx`, keep the fork's drag code.
+
 `renovate.json` extends the shared `github>unabandoned/renovate-config` preset: dependencies stay current, security fixes merge right away, GitHub Actions are pinned to digests. Audit on 2026-12-20: `npm audit` (frontend) and `pip-audit` (requirements.txt) report no known vulnerabilities.
+
+Markdown (folder READMEs, slicer instructions) is rendered with `markdown-to-jsx` instead of upstream's `react-markdown`, whose dependency tree has some 25 packages with no release for over a year. When a sync conflicts in `frontend/src/components/MarkdownContent.tsx`, keep the fork's renderer and take upstream's styling.
 
 ## Images
 
