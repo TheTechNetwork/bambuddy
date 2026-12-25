@@ -17,6 +17,8 @@ Tests updated to match: `backend/tests/unit/test_announcements_service.py`, `bac
 
 `renovate.json` extends the shared `github>unabandoned/renovate-config` preset: dependencies stay current, security fixes merge right away, GitHub Actions are pinned to digests. Audit on 2026-12-20: `npm audit` (frontend) and `pip-audit` (requirements.txt) report no known vulnerabilities.
 
+Drag and drop (print queue, statistics dashboard) uses `@dnd-kit/react`, the maintained successor of upstream's `@dnd-kit/core` and `@dnd-kit/sortable`, which have had no release since December 2024. When a sync conflicts in `QueuePage.tsx` or `Dashboard.tsx`, keep the fork's drag code.
+
 ## Images
 
 `Dockerfile.fork` builds `ghcr.io/thetechnetwork/bambuddy`, following home-operations/containers: rootless as `nobody:nogroup` (65534), one config volume at `/config` (database, archives, logs), `catatonit` as init, one process, runs with a read-only root filesystem given a writable `/tmp`. No gosu/PUID entrypoint and no Tailscale CLI. Upstream's `Dockerfile` is untouched so syncs stay simple.
