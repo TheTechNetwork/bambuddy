@@ -45,9 +45,10 @@ COPY requirements.txt requirements.lock ./
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --root-user-action=ignore 'pip==26.3.1' \
     && pip install --root-user-action=ignore -r requirements.lock \
-    # The base image ships setuptools (70.x, GHSA-xmj3-9gf7-h52w). Nothing in
-    # the lock needs it at runtime, so it goes.
-    && pip uninstall --root-user-action=ignore -y setuptools
+    # Nothing runs pip or setuptools in the finished image (the in-app updater
+    # is off in Docker), so both go. pip also bundles code from setuptools
+    # 70.3.0, which scanners report (GHSA-xmj3-9gf7-h52w) and no pip fixes yet.
+    && pip uninstall --root-user-action=ignore -y setuptools pip
 
 COPY backend/ ./backend/
 COPY .git/HEAD ./.git/HEAD
