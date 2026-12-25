@@ -15,9 +15,9 @@ Tests updated to match: `backend/tests/unit/test_announcements_service.py`, `bac
 
 ## Dependencies
 
-`renovate.json` extends the shared `github>unabandoned/renovate-config` preset: dependencies stay current, security fixes merge right away, GitHub Actions are pinned to digests. Audit on 2026-12-20: `npm audit` (frontend) and `pip-audit` (requirements.txt) report no known vulnerabilities.
-
 Drag and drop (print queue, statistics dashboard) uses `@dnd-kit/react`, the maintained successor of upstream's `@dnd-kit/core` and `@dnd-kit/sortable`, which have had no release since December 2024. When a sync conflicts in `QueuePage.tsx` or `Dashboard.tsx`, keep the fork's drag code.
+
+`renovate.json` extends the shared `github>unabandoned/renovate-config` preset: dependencies stay current, security fixes merge right away, GitHub Actions are pinned to digests. Audit on 2026-12-20: `npm audit` (frontend) and `pip-audit` (requirements.txt) report no known vulnerabilities.
 
 ## Images
 
