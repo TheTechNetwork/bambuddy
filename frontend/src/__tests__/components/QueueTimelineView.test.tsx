@@ -266,8 +266,9 @@ describe('QueueTimelineView short jobs and zoom (#3796)', () => {
     expect(screen.getByRole('button', { name: '2h' })).toHaveAttribute('aria-pressed', 'true');
     // The arrows step half the window.
     expect(screen.getByTitle('queue.timeline.window.forward:1h')).toBeInTheDocument();
-    // Ten minutes between A and C now take 12 times the pixels.
-    expect(gap(drawnBars())).toBeCloseTo(wideGap * 12, 3);
+    // Ten minutes between A and C now take 12 times the pixels. jsdom rounds the
+    // percentages to six digits, and multiplying by 12 grows that to a few thousandths of a pixel.
+    expect(gap(drawnBars())).toBeCloseTo(wideGap * 12, 1);
     expect(localStorage.setItem).toHaveBeenCalledWith('queue.timelineRangeHours', '2');
     unmount();
 
