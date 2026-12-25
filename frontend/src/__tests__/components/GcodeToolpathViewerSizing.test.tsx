@@ -85,7 +85,7 @@ describe('GcodeToolpathViewer sizing', () => {
     // adds descender space on top of the height just set -- the ~33px per round
     // that drove the growth.
     expect(element.style.display).toBe('block');
-    expect(element.style.inset).toBe('0');
+    expect(element.style.inset).toBe('0px');
   });
 
   it('measures an element with a definite height, not a percentage one', () => {

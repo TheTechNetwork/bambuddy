@@ -112,11 +112,11 @@ describe('PrintersPage - P3C AMS 3P', () => {
     expect(screen.getByText('AMS 3P')).toBeInTheDocument();
     // Eight half-slot columns: four slots wide, not seven in one row.
     const grid = Array.from(container.querySelectorAll<HTMLElement>('.grid')).find((el) =>
-      el.style.gridTemplateColumns.startsWith('repeat(8, minmax(calc(3.5rem / 2)'),
+      el.style.gridTemplateColumns.startsWith('repeat(8, minmax(calc(1.75rem)'),
     );
     expect(grid).toBeDefined();
     const card = grid!.closest<HTMLElement>('.rounded-\\[10px\\]');
-    expect(card?.style.minWidth).toBe('calc(4 * 3.5rem + 7 * 0.25rem + 1rem)');
+    expect(card?.style.minWidth).toBe('calc(16.75rem)');
     // 2, 4, 6 in the back row, 1, 3, 5, 7 in front, each back slot half a slot on.
     const slots = Array.from(grid!.children).filter((el): el is HTMLElement => (el as HTMLElement).style.gridRow !== '');
     const placed = slots.map((el) => [el.style.gridRow, el.style.gridColumn]);

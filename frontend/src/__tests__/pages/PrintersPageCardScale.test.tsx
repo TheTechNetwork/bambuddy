@@ -231,7 +231,7 @@ describe('PrintersPage — printer card body scale (#1848)', () => {
     // Without a ceiling, an AMS-HT that wraps onto a line of its own is the
     // only flex item there and grow stretches its single slot across the
     // entire card, stranding the readings at the far edge.
-    expect(ht.maxWidth).toBe('calc(4 * 3.5rem + 3 * 0.25rem + 1rem)');
+    expect(ht.maxWidth).toBe('calc(15.75rem)'); // 4 * 3.5rem + 3 * 0.25rem + 1rem
   });
 
   it('leaves the AMS-HT card as it was at M', async () => {

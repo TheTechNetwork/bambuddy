@@ -1946,18 +1946,23 @@ describe('PrintModal', () => {
     describe('for a user who may not delete the file', () => {
       // Queueing a library file takes queue:create plus read access; deleting it takes library:delete_*.
       // The box must not become a way around the File Manager's Delete.
+      // Until /auth/me answers, the modal briefly renders as if auth were off and offers the box.
+      let meAnswered: boolean;
+      const signedIn = () => waitFor(() => expect(meAnswered).toBe(true));
       beforeEach(() => {
+        meAnswered = false;
         setAuthToken('test-token', 'session');
         server.use(
           http.get('*/api/v1/auth/status', () => HttpResponse.json({ auth_enabled: true, requires_setup: false })),
-          http.get('*/api/v1/auth/me', () =>
-            HttpResponse.json({
+          http.get('*/api/v1/auth/me', () => {
+            meAnswered = true;
+            return HttpResponse.json({
               id: 9,
               username: 'operator',
               is_admin: false,
               permissions: ['printers:read', 'queue:create', 'queue:start_unreviewed', 'library:read_all', 'library:delete_own'],
-            }),
-          ),
+            });
+          }),
         );
       });
       afterEach(() => setAuthToken(null));
@@ -1965,6 +1970,7 @@ describe('PrintModal', () => {
       it("is not offered on someone else's file", async () => {
         useFile({ created_by_id: 7 });
         renderModal();
+        await signedIn();
         await waitFor(() => expect(screen.getByRole('button', { name: /^print$/i })).toBeInTheDocument());
         expect(screen.queryByTestId('remove-after-start')).toBeNull();
       });
@@ -1972,6 +1978,7 @@ describe('PrintModal', () => {
       it('is offered on their own file', async () => {
         useFile({ created_by_id: 9 });
         renderModal();
+        await signedIn();
         expect(await screen.findByTestId('remove-after-start')).toBeInTheDocument();
       });
     });

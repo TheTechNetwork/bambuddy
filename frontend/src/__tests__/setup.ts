@@ -33,6 +33,15 @@ afterEach(async () => {
 });
 afterAll(() => server.close());
 
+// Accessible names depend on layout: text in block or flex children is separated
+// by a space, text in inline children is not ("To do 3" against "To do3"). The
+// app lays these out with Tailwind, which tests don't load, and jsdom 27+
+// reports a plain <span> as inline.
+const layoutStyle = document.createElement('style');
+layoutStyle.textContent =
+  'button > *, button span, label > *, [role="option"] > * { display: block }';
+document.head.appendChild(layoutStyle);
+
 // Mock window.matchMedia for responsive components
 // Uses a plain function (not vi.fn) so vi.restoreAllMocks() in tests can't wipe it
 Object.defineProperty(window, 'matchMedia', {

@@ -817,9 +817,9 @@ describe('FilamentHoverCard — assigned spool swatch (#2967)', () => {
     vi.advanceTimersByTime(100);
     await waitFor(() => expect(screen.getByText('Colorful Mist')).toBeInTheDocument());
     const image = header().style.backgroundImage.toLowerCase();
-    expect(image).toContain('#ffff00');
-    expect(image).toContain('#00ffff');
-    expect(image).toContain('#ffb6c1');
+    expect(image).toContain('rgb(255, 255, 0)');
+    expect(image).toContain('rgb(0, 255, 255)');
+    expect(image).toContain('rgb(255, 182, 193)');
   });
 
   it('leaves a plain single-colour spool on the flat slot colour', async () => {

@@ -67,7 +67,7 @@ describe('SpoolIcon', () => {
       expect(paint).toHaveLength(1);
       // Hard-split bars, both colours present.
       expect(paint[0].style.backgroundImage).toContain('linear-gradient(to right');
-      expect(paint[0].style.backgroundImage).toContain('#f8d008');
+      expect(paint[0].style.backgroundImage).toContain('rgb(248, 208, 8)');
       // The inner ring keeps the SVG disc's darker depth.
       expect(getByTestId('spool-shade').style.backgroundColor).toBe('rgba(0, 0, 0, 0.15)');
       const box = container.firstElementChild as HTMLElement;
