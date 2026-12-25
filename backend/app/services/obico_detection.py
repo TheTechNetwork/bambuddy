@@ -14,6 +14,7 @@ import secrets
 import time
 from collections import deque
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 import httpx
 from sqlalchemy import select
@@ -64,6 +65,39 @@ def auth_headers(token: str | None) -> dict[str, str]:
     """
     token = (token or "").strip()
     return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+def allowed_hosts_entry(snapshot_base_url: str | None) -> str | None:
+    """The ``host:port`` the ML API must list in ``ML_API_ALLOWED_HOSTS`` to
+    fetch our snapshots, or None when no usable address is set.
+
+    Our obico-ml-api image downloads pictures from the hosts named there only.
+    The port is always written out: an entry without one allows every port on
+    the host. Parsed with ``urlsplit`` because the ML API compares hosts that
+    way too.
+    """
+    try:
+        parts = urlsplit((snapshot_base_url or "").strip())
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    return f"{host}:{port or (443 if parts.scheme == 'https' else 80)}"
+
+
+def _host_refused(resp: httpx.Response) -> bool:
+    """Whether the ML API refused our snapshot address, not a proxy's own 403."""
+    return resp.status_code == 403 and "ML_API_ALLOWED_HOSTS" in resp.text
+
+
+def _host_refused_message(snapshot_base_url: str) -> str:
+    entry = allowed_hosts_entry(snapshot_base_url) or "Bambuddy's host and port"
+    return (
+        "The ML API refuses to fetch snapshots from Bambuddy. Add "
+        f"{entry} to ML_API_ALLOWED_HOSTS on the ML API container and restart it."
+    )
 
 
 def _prune_frame_cache() -> None:
@@ -366,6 +400,9 @@ class ObicoDetectionService:
                         "on the server.",
                     )
                     return
+                if _host_refused(resp):
+                    self._no_verdict(printer_id, _host_refused_message(snapshot_base_url))
+                    return
                 resp.raise_for_status()
                 payload = resp.json()
         except Exception as e:
@@ -483,7 +520,7 @@ class ObicoDetectionService:
             "history": list(self._history),
         }
 
-    async def test_connection(self, url: str, token: str = "") -> dict:
+    async def test_connection(self, url: str, token: str = "", snapshot_base_url: str = "") -> dict:
         """Ping the ML API and check the token. Returns {ok, status_code, body, error, auth_ok}.
 
         The stored ``obico_ml_url`` setting is validated at the schema layer,
@@ -504,6 +541,10 @@ class ObicoDetectionService:
         ``img`` parameter. The auth decorator runs before the handler, so 401
         means the token was rejected and 422 ("Invalid request params") means
         it was accepted. No inference work is done either way.
+
+        With ``snapshot_base_url``, a third request asks the ML API to fetch
+        from Bambuddy, to find out whether ML_API_ALLOWED_HOSTS lets it. The
+        frame asked for never exists, so only a refused host means anything.
         """
         from backend.app.api.routes._url_safety import assert_safe_lan_service_url
 
@@ -537,6 +578,18 @@ class ObicoDetectionService:
                     # The health check already succeeded, so don't fail the
                     # whole test on the probe — report the token as unknown.
                     auth_ok = None
+
+                host_refused = False
+                if auth_ok and snapshot_base_url:
+                    try:
+                        probe = await client.get(
+                            f"{base}/p/",
+                            params={"img": f"{snapshot_base_url}/api/v1/obico/cached-frame/connection-test"},
+                            headers=headers,
+                        )
+                        host_refused = _host_refused(probe)
+                    except Exception as e:
+                        logger.debug("Obico allowed-hosts probe got no answer: %s", e)
         except Exception as e:
             return {
                 "ok": False,
@@ -556,6 +609,14 @@ class ObicoDetectionService:
                     "enter that value as the ML API Token, or clear ML_API_TOKEN on the server."
                 ),
                 "auth_ok": False,
+            }
+        if host_refused:
+            return {
+                "ok": False,
+                "status_code": 403,
+                "body": body,
+                "error": _host_refused_message(snapshot_base_url),
+                "auth_ok": auth_ok,
             }
         return {"ok": True, "status_code": resp.status_code, "body": body, "error": None, "auth_ok": auth_ok}
 

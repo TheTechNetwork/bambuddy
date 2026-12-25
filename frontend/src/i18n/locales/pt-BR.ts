@@ -9374,6 +9374,7 @@ export default {
     mlUrlHint: 'URL base do seu contêiner Obico ml_api auto-hospedado (ex.: http://192.168.1.10:3333).',
     bambuddyInternalUrl: 'URL interna do Bambuddy (opcional)',
     bambuddyInternalUrlHint: 'Endereço do Bambuddy acessível pela API de ML, como um nome de serviço do Docker ou um IP da rede local. Deixe vazio para usar a URL externa. As outras integrações continuam usando a URL externa.',
+    mlAllowedHostsHint: 'Defina esta variável de ambiente no seu contêiner Obico ml_api e reinicie-o para que ele possa buscar as capturas do Bambuddy. Se ela já tiver outros hosts, adicione este após uma vírgula.',
     bambuddyInternalUrlInvalid: 'Deve começar com http:// ou https:// (por exemplo, http://bambuddy:8000). Não é salvo até lá.',
     mlToken: 'Token da API ML (opcional)',
     mlTokenPlaceholder: 'Deixe vazio se o servidor for executado sem ML_API_TOKEN',

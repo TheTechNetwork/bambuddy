@@ -9372,6 +9372,7 @@ export default {
     mlUrlHint: '您自托管的 Obico ml_api 容器的基础 URL(例如 http://192.168.1.10:3333)。',
     bambuddyInternalUrl: 'Bambuddy 内部 URL（可选）',
     bambuddyInternalUrlHint: 'ML API 可以访问的 Bambuddy 地址，例如 Docker 服务名称或局域网 IP。留空则使用外部 URL。其他集成仍使用外部 URL。',
+    mlAllowedHostsHint: '在您的 Obico ml_api 容器上设置此环境变量并重启容器，使其可以从 Bambuddy 获取快照。如果其中已有其他主机，请用逗号分隔后添加此项。',
     bambuddyInternalUrlInvalid: '必须以 http:// 或 https:// 开头（例如 http://bambuddy:8000）。在此之前不会保存。',
     mlToken: 'ML API 令牌（可选）',
     mlTokenPlaceholder: '如果服务器未设置 ML_API_TOKEN，请留空',

@@ -6,6 +6,7 @@ import { api, ApiError } from '../api/client';
 import type { AppSettings } from '../api/client';
 import { Card, CardContent, CardHeader } from './Card';
 import { Button } from './Button';
+import { CopyButton } from './CopyButton';
 import { Toggle } from './Toggle';
 import { useToast } from '../contexts/ToastContext';
 import { NumberInput } from './NumberInput';
@@ -290,6 +291,17 @@ export function ObicoSettings() {
                 </p>
               )}
               <p className="text-xs text-bambu-gray mt-1">{t('failureDetection.bambuddyInternalUrlHint')}</p>
+              {status?.ml_allowed_host && (
+                <div className="mt-2">
+                  <div className="flex items-center gap-1 bg-gray-800 border border-gray-700 rounded px-3 py-2">
+                    <code className="flex-1 min-w-0 break-all text-white text-xs">
+                      {`ML_API_ALLOWED_HOSTS=${status.ml_allowed_host}`}
+                    </code>
+                    <CopyButton value={`ML_API_ALLOWED_HOSTS=${status.ml_allowed_host}`} />
+                  </div>
+                  <p className="text-xs text-bambu-gray mt-1">{t('failureDetection.mlAllowedHostsHint')}</p>
+                </div>
+              )}
             </div>
 
             <div>

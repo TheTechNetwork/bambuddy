@@ -4118,6 +4118,8 @@ export interface ObicoStatus {
   action: 'notify' | 'pause' | 'pause_and_off';
   poll_interval: number;
   external_url_configured: boolean;
+  // host:port the ML API must list in ML_API_ALLOWED_HOSTS; null without an address
+  ml_allowed_host: string | null;
 }
 
 // Lightweight subset served under printers:read for the printer-card badge (#1546)

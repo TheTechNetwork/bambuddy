@@ -9326,6 +9326,7 @@ export default {
     mlUrlHint: 'Kendi barındırılan Obico ml_api konteynerinizin temel URL\'si (örn. http://192.168.1.10:3333).',
     bambuddyInternalUrl: 'Bambuddy dahili URL’si (isteğe bağlı)',
     bambuddyInternalUrlHint: 'Docker hizmet adı veya yerel ağ IP’si gibi ML API’nin erişebildiği Bambuddy adresi. Harici URL’yi kullanmak için boş bırakın. Diğer entegrasyonlar Harici URL’yi kullanmaya devam eder.',
+    mlAllowedHostsHint: 'Obico ml_api konteynerinizde bu ortam değişkenini ayarlayıp konteyneri yeniden başlatın; böylece anlık görüntüleri Bambuddy’den alabilir. Zaten başka ana bilgisayarlar varsa bunu virgülden sonra ekleyin.',
     bambuddyInternalUrlInvalid: 'http:// veya https:// ile başlamalıdır (örneğin http://bambuddy:8000). O zamana kadar kaydedilmez.',
     mlToken: 'ML API Belirteci (isteğe bağlı)',
     mlTokenPlaceholder: 'Sunucu ML_API_TOKEN olmadan çalışıyorsa boş bırakın',

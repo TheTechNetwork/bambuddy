@@ -12,7 +12,7 @@ from backend.app.core.database import get_db
 from backend.app.core.permissions import Permission
 from backend.app.core.printer_scope import PrinterScope
 from backend.app.models.user import User
-from backend.app.services.obico_detection import obico_detection_service, pop_frame
+from backend.app.services.obico_detection import allowed_hosts_entry, obico_detection_service, pop_frame
 from backend.app.services.secret_fields import SECRET_PLACEHOLDER, same_value
 
 logger = logging.getLogger(__name__)
@@ -42,6 +42,8 @@ async def get_status(
         "action": settings["action"],
         "poll_interval": settings["poll_interval"],
         "external_url_configured": bool(settings["snapshot_base_url"]),
+        # What ML_API_ALLOWED_HOSTS on the ML API container has to contain
+        "ml_allowed_host": allowed_hosts_entry(settings["snapshot_base_url"]),
     }
 
 
@@ -95,7 +97,8 @@ async def test_connection(
         if not same_value(req.url, await get_setting(db, "obico_ml_url")):
             raise HTTPException(status_code=400, detail="Enter the token again: the URL changed")
         token = await get_setting(db, "obico_ml_token") or ""
-    return await obico_detection_service.test_connection(req.url, token)
+    settings = await obico_detection_service._load_settings()
+    return await obico_detection_service.test_connection(req.url, token, settings["snapshot_base_url"])
 
 
 @router.get("/cached-frame/{nonce}")

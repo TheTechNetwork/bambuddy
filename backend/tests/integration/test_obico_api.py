@@ -84,16 +84,16 @@ class TestBambuddyInternalUrl:
     @pytest.mark.asyncio
     @pytest.mark.integration
     @pytest.mark.parametrize(
-        ("bambuddy_internal_url", "external_url", "expected_base"),
+        ("bambuddy_internal_url", "external_url", "expected_base", "allowed_host"),
         [
-            (None, "https://bambuddy.example.com", "https://bambuddy.example.com"),
-            ("", "https://bambuddy.example.com/", "https://bambuddy.example.com"),
-            ("http://bambuddy:8000/", "https://bambuddy.example.com", "http://bambuddy:8000"),
-            ("http://192.168.1.20:8000", "", "http://192.168.1.20:8000"),
+            (None, "https://bambuddy.example.com", "https://bambuddy.example.com", "bambuddy.example.com:443"),
+            ("", "https://bambuddy.example.com/", "https://bambuddy.example.com", "bambuddy.example.com:443"),
+            ("http://bambuddy:8000/", "https://bambuddy.example.com", "http://bambuddy:8000", "bambuddy:8000"),
+            ("http://192.168.1.20:8000", "", "http://192.168.1.20:8000", "192.168.1.20:8000"),
         ],
     )
     async def test_saved_url_controls_snapshot_callback(
-        self, async_client: AsyncClient, bambuddy_internal_url, external_url, expected_base
+        self, async_client: AsyncClient, bambuddy_internal_url, external_url, expected_base, allowed_host
     ):
         updates = {"external_url": external_url, "obico_ml_url": "http://obico:3333"}
         if bambuddy_internal_url is not None:
@@ -105,6 +105,7 @@ class TestBambuddyInternalUrl:
         assert saved["bambuddy_internal_url"] == (bambuddy_internal_url or "")
         status = (await async_client.get("/api/v1/obico/status")).json()
         assert status["external_url_configured"] is True
+        assert status["ml_allowed_host"] == allowed_host
 
         async def fetch_snapshot(url, *, params, headers):
             assert url == "http://obico:3333/p/"

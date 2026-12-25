@@ -13,6 +13,10 @@ Keep the patch small so upstream releases can be merged with few conflicts.
 
 Tests updated to match: `backend/tests/unit/test_announcements_service.py`, `backend/tests/integration/test_announcements_api.py`.
 
+## Obico allowed hosts
+
+The fork's `obico-ml-api` image fetches snapshots only from the hosts in its `ML_API_ALLOWED_HOSTS` variable. Settings → Failure Detection shows the exact line to set there, from Bambuddy Internal URL (or External URL when that is empty), and **Test** fails with the missing entry when the container refuses it.
+
 ## Dependencies
 
 Drag and drop (print queue, statistics dashboard) uses `@dnd-kit/react`, the maintained successor of upstream's `@dnd-kit/core` and `@dnd-kit/sortable`, which have had no release since December 2024. When a sync conflicts in `QueuePage.tsx` or `Dashboard.tsx`, keep the fork's drag code.
