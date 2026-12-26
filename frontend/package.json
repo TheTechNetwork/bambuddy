@@ -82,7 +82,7 @@
     "eslint-plugin-react-refresh": "0.5.8",
     "globals": "17.15.1",
     "jsdom": "31.2.0",
-    "knip": "6.57.0",
+    "knip": "6.58.0",
     "msw": "3.0.13",
     "postcss": "8.5.35",
     "tailwindcss": "4.3.5",
