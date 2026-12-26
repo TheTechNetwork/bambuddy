@@ -404,7 +404,6 @@ jobs:
     runs-on: ubuntu-latest
     if: needs.changes.outputs.frontend == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner)
     needs: [changes]
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -689,3 +688,32 @@ jobs:
       - name: Cleanup
         if: always()
         run: docker compose -f docker-compose.test.yml down -v --remove-orphans
+
+  # The one check the branch ruleset requires. It passes when every gating
+  # job passed or was skipped (PRs by the owner skip them all: the full suite
+  # runs locally during review) and fails otherwise. Backend Security is left
+  # out on purpose: pip-audit also fails on advisories that have no fix yet.
+  ci-result:
+    name: CI Result
+    runs-on: ubuntu-latest
+    if: always()
+    needs:
+      - backend-lint
+      - backend-typecheck
+      - backend-tests
+      - spoolbuddy-tests
+      - backend-postgres-upgrade
+      - frontend-lint
+      - frontend-security
+      - frontend-typecheck
+      - frontend-tests
+      - frontend-build
+      - docker-backend-tests
+      - docker-test
+    steps:
+      - name: Check every gating job
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null
