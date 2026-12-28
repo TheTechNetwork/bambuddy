@@ -7,7 +7,9 @@ with it off every request is refused, since the REST routes would then hand
 any caller secrets (printer access codes, camera and plug URLs) that must not
 reach a model provider. The caller must present a Bambuddy API key, as
 ``X-API-Key`` or ``Authorization: Bearer bb_...``, the same two ways the REST
-API accepts one.
+API accepts one. Behind Cloudflare Access (``cf_access``), the user's Access
+JWT may stand in for the key: its email must match an active Bambuddy user,
+and the tools then act as that user.
 
 A tool call is not run in here: it becomes a request to the matching REST
 route, made in-process with the caller's own credentials. The route's
@@ -20,6 +22,8 @@ from __future__ import annotations
 import base64
 import json
 import logging
+from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
 
@@ -39,11 +43,14 @@ from starlette.types import Receive, Scope, Send
 from backend.app.core import database
 from backend.app.core.auth import (
     apikey_effective_permissions,
+    create_access_token,
     is_auth_enabled,
     resolve_apikey_owner,
     validated_api_key_from_request,
 )
 from backend.app.core.config import APP_VERSION
+from backend.app.core.permissions import Permission
+from backend.app.mcp_server import cf_access
 from backend.app.mcp_server.snapshot import CAMERA_SNAPSHOT_TOOL
 from backend.app.mcp_server.summaries import SUMMARY_TOOLS, SummaryTool
 from backend.app.mcp_server.tools import InvalidArguments, RouteTool, build_route_tools, check_arguments
@@ -55,6 +62,9 @@ SETTING_KEY = "mcp_enabled"
 
 # Where the caller's permissions travel from the HTTP gate to the tool handlers.
 _STATE_KEY = "bambuddy_mcp_permissions"
+# For a Cloudflare Access caller: the Bambuddy session token the tools call the
+# REST routes with, in place of the caller's own Authorization header.
+_BEARER_KEY = "bambuddy_mcp_bearer"
 # Request headers passed on to the REST route a tool calls.
 _FORWARDED_HEADERS = ("authorization", "x-api-key", "host", "x-forwarded-proto", "x-forwarded-host", "accept-language")
 
@@ -76,6 +86,17 @@ INSTRUCTIONS = (
 
 
 _INTERNAL_ERROR = "Internal server error. The details are in the Bambuddy log."
+
+# How long the session token minted for a Cloudflare Access caller lasts. One
+# is minted per MCP request, and a request is bounded by _CALL_TIMEOUT.
+_ACCESS_TOKEN_LIFETIME = timedelta(minutes=5)
+
+
+@dataclass(frozen=True)
+class _Caller:
+    permissions: frozenset[str]
+    # Set for a Cloudflare Access caller; None for an API key.
+    bearer: str | None = None
 
 
 class _Unavailable(Exception):
@@ -104,7 +125,7 @@ class MCPEndpoint:
         if scope["type"] != "http":  # pragma: no cover - the route is HTTP-only
             return
         try:
-            permissions = await self._authorize(Headers(scope=scope))
+            caller = await self._authorize(Headers(scope=scope))
         except HTTPException as exc:
             response = JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=exc.headers)
             await response(scope, receive, send)
@@ -117,15 +138,17 @@ class MCPEndpoint:
             )
             await response(scope, receive, send)
             return
-        scope.setdefault("state", {})[_STATE_KEY] = permissions
+        state = scope.setdefault("state", {})
+        state[_STATE_KEY] = caller.permissions
+        state[_BEARER_KEY] = caller.bearer
         # Stateless and JSON-only: each request is complete in itself, so there
         # is no session to keep and nothing has to run between requests.
         manager = StreamableHTTPSessionManager(self._server, json_response=True, stateless=True)
         async with manager.run():
             await manager.handle_request(scope, receive, send)
 
-    async def _authorize(self, headers: Headers) -> frozenset[str]:
-        """The caller's API-key permissions.
+    async def _authorize(self, headers: Headers) -> _Caller:
+        """The caller's permissions, from its API key or its Cloudflare Access JWT.
 
         Raises 404 while the endpoint is disabled, 403 for a foreign Origin or
         while auth is off, 401/403 as the REST API would for a missing, invalid
@@ -139,7 +162,7 @@ class MCPEndpoint:
             logger.error("MCP request refused: the gate could not be checked: %s", exc, exc_info=exc)
             raise HTTPException(status_code=503, detail="Service temporarily unavailable") from exc
 
-    async def _check(self, headers: Headers) -> frozenset[str]:
+    async def _check(self, headers: Headers) -> _Caller:
         async with database.async_session() as db:
             from backend.app.api.routes.settings import get_setting
 
@@ -155,6 +178,10 @@ class MCPEndpoint:
                 # provider, and nothing would limit what an assistant may do.
                 raise HTTPException(status_code=403, detail="The MCP endpoint needs authentication to be enabled")
             credentials, x_api_key = _api_key_credentials(headers)
+            access = cf_access.config()
+            access_jwt = headers.get(cf_access.HEADER)
+            if credentials is None and x_api_key is None and access is not None and access_jwt:
+                return await self._access_caller(db, access_jwt, access)
             if credentials is None and x_api_key is None:
                 raise HTTPException(
                     status_code=401,
@@ -165,7 +192,15 @@ class MCPEndpoint:
             if api_key is None:  # pragma: no cover - the helper raises 401 itself
                 raise HTTPException(status_code=401, detail="Invalid API key")
             owner = await resolve_apikey_owner(db, api_key)
-            return frozenset(apikey_effective_permissions(api_key, owner))
+            return _Caller(frozenset(apikey_effective_permissions(api_key, owner)))
+
+    async def _access_caller(self, db: Any, token: str, access: cf_access.AccessConfig) -> _Caller:
+        """A caller signed in through Cloudflare Access acts as the Bambuddy user with its email."""
+        email = await cf_access.verified_email(token, access)
+        user = await cf_access.user_for_email(db, email)
+        permissions = {p.value for p in Permission} if user.is_admin else user.get_permissions()
+        bearer = create_access_token({"sub": user.username}, expires_delta=_ACCESS_TOKEN_LIFETIME)
+        return _Caller(frozenset(permissions), bearer)
 
     # -- MCP handlers ------------------------------------------------------
 
@@ -252,7 +287,15 @@ def _permissions(ctx: ServerRequestContext[Any]) -> frozenset[str] | None:
 
 def _forwarded_headers(ctx: ServerRequestContext[Any]) -> dict[str, str]:
     headers = Headers(scope=_request_scope(ctx)) if _request_scope(ctx) else Headers()
-    return {name: headers[name] for name in _FORWARDED_HEADERS if name in headers}
+    forwarded = {name: headers[name] for name in _FORWARDED_HEADERS if name in headers}
+    bearer = (_request_scope(ctx).get("state") or {}).get(_BEARER_KEY)
+    if bearer:
+        # A Cloudflare Access caller: the routes see the user's own session,
+        # never whatever Authorization header the client sent (Access's
+        # opaque OAuth token).
+        forwarded.pop("x-api-key", None)
+        forwarded["authorization"] = f"Bearer {bearer}"
+    return forwarded
 
 
 def _client_address(ctx: ServerRequestContext[Any]) -> tuple[str, int]:
