@@ -131,6 +131,12 @@ services:
       # macvlan networking, which remain the recommended modes.
       # Example: VIRTUAL_PRINTER_ADVERTISE_ADDRESS=192.168.1.100
       #- VIRTUAL_PRINTER_ADVERTISE_ADDRESS=
+      # MCP sign-in through Cloudflare Access: set both to let an MCP client
+      # that signed in to an Access application (with Managed OAuth) use /mcp
+      # as the Bambuddy user whose email Access reports. The team domain is
+      # e.g. myteam.cloudflareaccess.com; the AUD is the application's AUD tag.
+      #- CF_ACCESS_TEAM_DOMAIN=
+      #- CF_ACCESS_AUD=
       #
       # External PostgreSQL (optional — uses SQLite by default)
       # Example: DATABASE_URL=postgresql+asyncpg://bambuddy:password@db-host:5432/bambuddy
