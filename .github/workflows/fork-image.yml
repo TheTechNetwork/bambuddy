@@ -6,6 +6,11 @@
 # finding stops the push. Pull requests build, smoke-test and scan the amd64
 # image without logging in or pushing; both run only when the image's inputs
 # change.
+#
+# Each architecture builds on its own native runner (arm64 on GitHub's arm64
+# runners, no QEMU), is smoke-tested and scanned there, and is pushed by
+# digest; the merge job then joins the digests into one multi-arch tag set
+# and attests it.
 name: Fork image
 
 on:
@@ -50,28 +55,19 @@ env:
 jobs:
   build:
     if: github.repository_owner == 'TheTechNetwork'
-    # PRs build amd64 only, on the self-hosted runners. The push to main builds
-    # amd64 + arm64 through QEMU, which needs binfmt_misc on the host: the
-    # runner pods cannot mount it, so that stays on GitHub-hosted runners.
-    runs-on: ubuntu-latest
+    name: Build ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
-      id-token: write
-      attestations: write
-      artifact-metadata: write
+    strategy:
+      fail-fast: true
+      matrix:
+        # PRs build amd64 only; main builds both.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"arch":"amd64","runner":"ubuntu-24.04"}]' || '[{"arch":"amd64","runner":"ubuntu-24.04"},{"arch":"arm64","runner":"ubuntu-24.04-arm"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - id: version
-        name: Read APP_VERSION
-        run: |
-          v=$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' backend/app/core/config.py)
-          test -n "$v"
-          echo "raw=$v" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        if: github.event_name != 'pull_request'
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -81,26 +77,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=semver,pattern={{version}},value=${{ steps.version.outputs.raw }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.raw }}
-            type=semver,pattern={{major}},value=${{ steps.version.outputs.raw }}
-            type=raw,value=rolling
-
-      - name: Build amd64 for the smoke test
+      - name: Build for the smoke test
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: Dockerfile.fork
-          platforms: linux/amd64
+          platforms: linux/${{ matrix.arch }}
           load: true
           tags: bambuddy:test
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,scope=${{ matrix.arch }},mode=max
 
       - name: Smoke test (read-only root, rootless)
         run: |
@@ -120,42 +106,110 @@ jobs:
           only-fixed: true
           output-format: table
 
-      - id: build
-        name: Build and push amd64 + arm64
+      - id: push
+        name: Push by digest
         if: github.event_name != 'pull_request'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: Dockerfile.fork
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           provenance: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.arch }}
+
+      - name: Export digest
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p /tmp/digests
+          touch "/tmp/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: digest-${{ matrix.arch }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    if: github.repository_owner == 'TheTechNetwork' && github.event_name != 'pull_request'
+    name: Publish multi-arch tags
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: version
+        name: Read APP_VERSION
+        run: |
+          v=$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' backend/app/core/config.py)
+          test -n "$v"
+          echo "raw=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: /tmp/digests
+          pattern: digest-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ steps.version.outputs.raw }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.raw }}
+            type=semver,pattern={{major}},value=${{ steps.version.outputs.raw }}
+            type=raw,value=rolling
+
+      - id: index
+        name: Create the multi-arch tags
+        working-directory: /tmp/digests
+        run: |
+          test "$(ls | wc -l)" = 2
+          # shellcheck disable=SC2046
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf "${IMAGE}@sha256:%s " *)
+          digest=$(docker buildx imagetools inspect "${IMAGE}:rolling" --format '{{json .Manifest}}' | jq -r .digest)
+          test -n "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Attest build provenance
-        if: github.event_name != 'pull_request'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
-          subject-digest: ${{ steps.build.outputs.digest }}
+          subject-digest: ${{ steps.index.outputs.digest }}
           push-to-registry: true
 
       - name: Generate SBOM
-        if: github.event_name != 'pull_request'
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          image: ${{ env.IMAGE }}@${{ steps.index.outputs.digest }}
           format: spdx-json
           output-file: sbom.spdx.json
 
       - name: Attest SBOM
-        if: github.event_name != 'pull_request'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
-          subject-digest: ${{ steps.build.outputs.digest }}
+          subject-digest: ${{ steps.index.outputs.digest }}
           sbom-path: sbom.spdx.json
           push-to-registry: true
