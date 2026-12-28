@@ -193,82 +193,6 @@ jobs:
             --ignore-vuln CVE-2025-45768 \
             --ignore-vuln CVE-2026-137940
 
-  backend-tests:
-    name: Backend Tests (shard ${{ matrix.shard }}/4)
-    runs-on: ubuntu-latest
-    # The suite runs once per PR, in docker-backend-tests (the image that
-    # ships); these host-Python shards run on pushes to main only, so a PR
-    # takes 4 hosted test jobs instead of 8.
-    if: github.event_name == 'push' && needs.changes.outputs.backend == 'true'
-    needs: [changes, backend-lint]
-    strategy:
-      # Don't cancel sibling shards if one fails — we want every shard's
-      # failure list, not just the first one, so a single PR push shows
-      # all broken tests in one go.
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-
-      - name: Cache pip
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.lock', 'requirements-dev.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          # The pinned versions that ship (Docker, installers), not whatever is newest.
-          pip install -r requirements.lock
-          pip install -r requirements-dev.lock
-
-      - name: Run tests (shard ${{ matrix.shard }}/4)
-        # Limits sized for the self-hosted runners, where a shard runs about 5x
-        # slower than on GitHub-hosted ones; they stop hangs, not slow pods.
-        timeout-minutes: 45
-        run: |
-          cd backend
-          # -v dropped: 5300+ "PASSED foo::bar" lines per worker eat 30-60s
-          # of stdout I/O time on 2-vCPU runners. --tb=short is enough.
-          #
-          # --splits 4 --group N slices the suite across the 4 matrix shards.
-          # Without a durations file pytest-split balances by test COUNT, which
-          # is not the same thing as time: measured 2026-08-31, that put 658s of
-          # the suite's 1046s into shard 1 and 101s into shard 4 -- a 6.5x spread
-          # that walked shard 1 into the old 10-minute timeout on a docs-only
-          # commit. tests/.test_durations is committed so the split is balanced
-          # by measured time instead (1.01x spread). Shard test counts are
-          # lopsided by design once it is used: shard 4 takes thousands of fast
-          # unit tests, shard 1 keeps the slow integration ones.
-          #
-          # --durations-path must be explicit: pytest-split defaults it to
-          # $CWD/.test_durations, and this job runs from backend/ while the
-          # Docker job below runs from the image root. Left implicit, one of
-          # them silently finds no file and falls back to the count split.
-          # Regenerate after adding slow tests:
-          #   cd backend && python -m pytest tests/ --store-durations \
-          #     --durations-path tests/.test_durations
-          # --maxprocesses 4: -n auto counts every core the pod can see, which
-          # on the self-hosted runners is the whole node, and one worker per
-          # node core exhausts the pod's memory (the runner was killed
-          # mid-shard). 4 matches the GitHub-hosted runners this suite was
-          # tuned on.
-          python -m pytest tests/ \
-            --tb=short \
-            --timeout=60 --timeout-method=thread \
-            -n auto --maxprocesses 4 \
-            --splits 4 --group ${{ matrix.shard }} \
-            --durations-path tests/.test_durations
-
   spoolbuddy-tests:
     # The SpoolBuddy daemon (spoolbuddy/daemon) runs on the Raspberry Pi, not
     # in the Bambuddy image; its tests stub the hardware libraries (gpiod,
@@ -556,13 +480,15 @@ jobs:
   # Docker Tests (matches test_docker.sh)
   # ============================================================================
 
-  # Run the FULL backend test suite inside the test image, sharded 4-way
-  # so wall-clock matches the host-side backend-tests job. Catches the
-  # rare-but-real cases where a test passes on the GHA host but fails in
-  # the python:3.13-slim test image (system-binary version differences,
-  # locale/timezone, container vs host user, cwd assumptions). Without
-  # sharding this was a 5-10 min single-runner job; with sharding it's
-  # ~120-150s per shard running in parallel, gated by max(shard).
+  # The FULL backend test suite, integration tests included, runs once per
+  # run: here, inside the test image, sharded 4-way, on PRs and on main
+  # alike. The host-Python copy of the suite and the second integration
+  # pass in docker-test repeated these same tests and were dropped.
+  # Without a durations file pytest-split balances by test COUNT, not time;
+  # backend/tests/.test_durations is committed so the shards balance by
+  # measured time. Regenerate after adding slow tests:
+  #   cd backend && python -m pytest tests/ --store-durations \
+  #     --durations-path tests/.test_durations
   docker-backend-tests:
     name: Docker Backend Tests (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
@@ -617,9 +543,10 @@ jobs:
     name: Docker Build
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.changes.outputs.docker == 'true' && (github.event_name == 'push' || github.event.pull_request.user.login != github.repository_owner) }}
-    # The integration suite alone takes well over 20 minutes on a runner.
-    timeout-minutes: 40
-    needs: [changes, backend-tests, frontend-build]
+    # Builds the shipping image and checks it boots and serves; the test suite
+    # itself runs once, in docker-backend-tests.
+    timeout-minutes: 20
+    needs: [changes, docker-backend-tests, frontend-build]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -665,22 +592,6 @@ jobs:
           echo "Static files HTTP status: $STATUS"
           [ "$STATUS" = "200" ]
 
-      # Test 5: Integration Test Suite (pytest)
-      - name: Build integration test runner
-        run: docker compose -f docker-compose.test.yml build integration-test-runner
-
-      # The compose command's -n 30 fits the local test host, not a 4-CPU
-      # runner: there it was slower and tests ran out of time. --timeout
-      # turns a hung test into a failure with its name instead of a cancel.
-      - name: Run integration test suite
-        run: |
-          docker compose -f docker-compose.test.yml run --rm integration-test-runner \
-            pytest backend/tests/integration/ \
-              --tb=short \
-              --timeout=60 --timeout-method=thread \
-              -p no:cacheprovider \
-              -n auto --maxprocesses 4
-
       - name: Show logs on failure
         if: failure()
         run: docker compose -f docker-compose.test.yml logs
@@ -700,7 +611,6 @@ jobs:
     needs:
       - backend-lint
       - backend-typecheck
-      - backend-tests
       - spoolbuddy-tests
       - backend-postgres-upgrade
       - frontend-lint

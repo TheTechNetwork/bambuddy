@@ -65,7 +65,6 @@ during review. PRs by the repository owner skip every job.
 | `backend-lint` | Ruff linting + format check | Yes |
 | `backend-typecheck` | basedpyright against the baseline (pinned env, `requirements-typecheck.lock`) | Yes |
 | `backend-security` | pip-audit | No (warning: it also fails on advisories with no fix) |
-| `backend-tests` | Backend tests, 4 shards | Yes |
 | `spoolbuddy-tests` | SpoolBuddy daemon tests | Yes |
 | `backend-postgres-upgrade` | Upgrade from older releases on PostgreSQL | Yes |
 | `frontend-lint` | ESLint + knip | Yes |
@@ -73,8 +72,8 @@ during review. PRs by the repository owner skip every job.
 | `frontend-typecheck` | TypeScript compilation | Yes |
 | `frontend-tests` | Vitest unit tests | Yes |
 | `frontend-build` | Vite production build | Yes |
-| `docker-backend-tests` | Backend tests in the Docker image, 4 shards | Yes |
-| `docker-test` | Docker image build and integration tests | Yes |
+| `docker-backend-tests` | The whole backend suite, integration tests included, in the Docker test image, 4 shards; the only run of it | Yes |
+| `docker-test` | Production image build and a boot check (health, API, frontend) | Yes |
 | `ci-result` | Fails unless every job above marked Yes passed or was skipped | Required |
 
 ### Fixing CI Failures
