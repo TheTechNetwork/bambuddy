@@ -55,13 +55,13 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "overrides": {
-    "minimatch": "^11.0.23",
+    "minimatch": "^11.0.27",
     "brace-expansion": "^5.1.6",
     "js-yaml": "^5.6.1",
     "nanoid": "^6.0.2",
     "react-router": "8.5.5",
     "ws": "^8.23.4",
-    "readable-stream": "npm:@unabandoned/readable-stream@^4.8.6",
+    "readable-stream": "npm:@unabandoned/readable-stream@^4.9.0",
     "string_decoder": "npm:@unabandoned/string_decoder@^1.4.4",
     "debug": "npm:@unabandoned/debug@^5.0.0"
   },
