@@ -167,7 +167,7 @@ paho-mqtt==2.2.0
     # via -r requirements.txt
 passlib==1.9.6
     # via -r requirements.txt
-pillow==13.0.0
+pillow==13.1.0
     # via
     #   -r requirements.txt
     #   matplotlib

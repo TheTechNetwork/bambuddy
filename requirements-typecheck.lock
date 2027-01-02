@@ -194,7 +194,7 @@ paho-mqtt==2.2.0
     # via -r requirements.lock
 passlib==1.9.6
     # via -r requirements.lock
-pillow==13.0.0
+pillow==13.1.0
     # via
     #   -r requirements.lock
     #   matplotlib
